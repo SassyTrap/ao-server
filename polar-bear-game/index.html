@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Night service: Bjorn</title>
+<meta name="claude:search" content="A first-person 3D horror repair game for phones and desktop, in the style of animatronic night-shift games. The player follows a taped narrator to open up Bjorn, a switched-off polar bear animatronic, and replace his voice box. Dark workshop, furry bear, hanging lamp; a wrong move wakes him and ends the game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@500;600&display=swap">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:#070b0f;color:#eef5f8;color-scheme:dark;font:500 17px/1.45 Barlow,system-ui,sans-serif;position:fixed;inset:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 48%,#0000 48%,#02060acc 112%)}
+[hidden]{display:none!important}
+button{font:700 18px/1 "Barlow Condensed",sans-serif;color:inherit;min-width:48px;min-height:48px;border:0;border-radius:6px;padding:0 18px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#hud button{background:#0c171ecc;box-shadow:inset 0 0 0 1px #9ccbe044}
+#hud button[aria-pressed=true]{background:#cfeaf6;color:#0b1a24}
+#top{position:absolute;top:14px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+#top button{pointer-events:auto}
+#calm{display:flex;align-items:center;gap:7px;font:600 17px "Barlow Condensed",sans-serif;padding:8px 0;text-shadow:0 1px 4px #000}
+#calm i{width:24px;height:8px;border-radius:2px;background:#bfe6f7;transition:background .3s}
+#calm i.off{background:#d1262c}
+#low{position:absolute;left:16px;right:16px;bottom:16px;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:end;pointer-events:none}
+#low button{pointer-events:auto}
+#cap{justify-self:center;max-width:620px;text-align:center;font-size:18px;font-weight:600;line-height:1.35;background:#04090dd9;padding:9px 15px;border-radius:5px;opacity:0;transition:opacity .25s}
+#cap.on{opacity:1}#cap.bear{color:#9fe0ff}
+#note{position:absolute;top:70px;left:50%;transform:translateX(-50%);width:max-content;max-width:88vw;text-align:center;background:#b51f26;padding:9px 16px;border-radius:5px;font-weight:600;opacity:0;transition:opacity .25s;pointer-events:none}
+#note.on{opacity:1}#note.tip{background:#174257}
+#ring{position:absolute;width:92px;height:92px;margin:-46px;pointer-events:none;transform:rotate(-90deg)}
+#ring circle{fill:none;stroke-width:7;stroke:#0009}#ring circle+circle{stroke:#cfeaf6;stroke-dasharray:226;stroke-dashoffset:226}
+.scr{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:14px;padding:clamp(20px,6vw,64px);background:linear-gradient(0deg,#050a0ef2 8%,#050a0e99 42%,#050a0e00 72%)}
+.scr h1{margin:0;font:800 clamp(44px,9vw,84px)/.92 "Barlow Condensed",sans-serif;text-wrap:balance;max-width:9em}
+.scr p{margin:0;max-width:34em;text-wrap:pretty}
+.go{background:#c3252c;color:#fff;font-size:22px;min-height:56px;padding:0 28px}
+.go:disabled{background:#33434d;cursor:default}
+.alt{background:#1b2c37}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.scr small{font-size:14px;color:#b4c8d2}
+#black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+#over{background:#050506}
+@media(max-width:620px){#low{grid-template-columns:1fr 1fr}#cap{grid-column:1/-1;order:-1}#low #lean{justify-self:end}}
+@media(max-height:460px){.scr{gap:9px;padding:18px 28px}.scr h1{font-size:44px}#cap{font-size:16px}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="First-person view of a workshop with a polar bear animatronic"></canvas>
+<div id="vig"></div>
+<div id="hud" hidden>
+  <div id="top"><div id="calm" role="status" aria-label="Bjorn is calm"><i></i><i></i><i></i><span>Calm</span></div><button id="snd" aria-pressed="false">Mute</button></div>
+  <div id="note" role="alert"></div>
+  <svg id="ring" viewBox="0 0 92 92" hidden><circle cx="46" cy="46" r="36"/><circle cx="46" cy="46" r="36"/></svg>
+  <div id="low"><button id="rep">Replay tape</button><div id="cap" aria-live="polite"></div><button id="lean" aria-pressed="false">Lean in</button></div>
+</div>
+<div id="black"></div>
+<section id="title" class="scr">
+  <h1>Night service: Bjorn</h1>
+  <p>His voice box is broken and you have the late shift. Play the tape, and do only what it says.</p>
+  <p><small>Drag to look around. Tap to touch or pick up. Press and hold when the tape tells you to. Headphones on: there are sudden loud noises.</small></p>
+  <button id="play" class="go" disabled>Setting up the workshop 0%</button>
+</section>
+<section id="over" class="scr" hidden>
+  <h1>Bjorn woke up</h1><p id="why"></p>
+  <div class="row"><button id="retry" class="go">Rewind to this step</button><button id="again" class="alt">Start the tape over</button></div>
+</section>
+<section id="end" class="scr" hidden>
+  <h1>Voice box replaced</h1><p id="score"></p><p>End of the demo. Unit 2 is booked in for tomorrow night.</p>
+  <button id="more" class="go">Play again</button>
+</section>
+<script type="module" src="main.js"></script>
+</body>
+</html>

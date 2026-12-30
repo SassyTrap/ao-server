@@ -12,7 +12,7 @@ Run it from any static server: `cd night-cafe && python3 -m http.server`, then o
 | Flashlight | F | Light button |
 
 - `cafe.js`: the building, props, lights, notes and collision, as data
-- `bake.mjs`: ray-traces the lighting into `light.bin` (soft shadows, three bounces, four light circuits)
+- `bake.mjs`: ray-traces the lighting into `light.png` (soft shadows, three bounces, four light circuits)
 - `tex.js`: surfaces, posters and signs, painted at load
 - `main.js`: movement, flashlight, doors, events, arcade game, picture effects
 - `audio.js`: synthesised sound; `audio/` holds the phone message

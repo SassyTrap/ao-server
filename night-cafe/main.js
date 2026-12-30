@@ -11,7 +11,8 @@ const save = () => { try { localStorage.moonbean = JSON.stringify({ sens: G.sens
 const gl = new T.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' }); gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.toneMapping = T.NoToneMapping; gl.info.autoReset = false;
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(70, 1, .04, 140); cam.rotation.order = 'YXZ'; scene.background = new T.Color('#05070d'); scene.add(cam);
 await Promise.race([document.fonts?.load('40px "Lilita One"').then(() => Promise.all([document.fonts.load('40px "Barlow Condensed"'), document.fonts.load('40px "Reenie Beanie"')])), new Promise(r => setTimeout(r, 2500))]).catch(() => { });
-const W = build(), LB = new Uint8Array(await (await fetch('light.bin')).arrayBuffer()); const nVerts = LB.length / 12 - W.probes.length;
+const W = build(), nVerts = [...W.parts.values()].reduce((a, b) => a + b.p.length / 3, 0), LB = await lightData((nVerts + W.probes.length) * 12);
+async function lightData(n) { const b = await createImageBitmap(await (await fetch('light.png')).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data, o = new Uint8Array(n); if (d.length / 4 * 3 < n || d.length / 4 * 3 - n >= c.width * 3) console.error('light.png does not match cafe.js: run node bake.mjs'); for (let i = 0; i < n; i++) o[i] = d[(i / 3 | 0) * 4 + i % 3]; return o; }
 
 // ---------------- light: four baked circuits, mixed live ----------------
 export const LV = { value: new T.Vector4(1, 0, 0, 1) }, want = [1, 0, 0, 1], flick = [0, 0, 0, 0]; // always-on, ground floor, upstairs, stage
@@ -31,7 +32,6 @@ for (const b of W.parts.values()) {
   for (let i = 0; i < n; i += 3) if (b.n[i * 3 + 1] > .9 && b.mat !== 'glow') floorPts.push(b.p[i * 3], b.p[i * 3 + 1], b.p[i * 3 + 2], off + i); off += n;
   const m = new T.Mesh(g, mats[b.mat]); m.receiveShadow = b.mat !== 'glow'; m.castShadow = b.mat !== 'glow'; m.matrixAutoUpdate = false; scene.add(m);
 }
-if (off !== nVerts) console.error('light.bin does not match cafe.js: run node bake.mjs');
 const dec = i => [0, 1, 2, 3].map(k => V(...[0, 1, 2].map(c => (LB[i * 12 + k * 3 + c] / 255) ** 2 * 6))), probe = i => dec(nVerts + i);
 function sample(p, out = [V(), V(), V(), V()], r = 1) { let s = 0; out.forEach(o => o.set(0, 0, 0)); for (let i = 0; i < floorPts.length; i += 4) { const y = floorPts[i + 1] - p.y; if (y > .15 || y < -1.9) continue; const x = floorPts[i] - p.x, z = floorPts[i + 2] - p.z, d = x * x + z * z; if (d > r) continue; const w = 1 / (.02 + d + y * y * .05), l = floorPts[i + 3] * 12; s += w; for (let k = 0; k < 12; k++) out[k / 3 | 0].setComponent(k % 3, out[k / 3 | 0].getComponent(k % 3) + (LB[l + k] / 255) ** 2 * 6 * w); } if (s) out.forEach(o => o.multiplyScalar(1 / s)); return out; }
 const probed = (o, pr, tex) => { const m = new T.MeshStandardMaterial({ ...o, ...(tex ? { map: TX[tex].map, normalMap: TX[tex].normalMap, metalness: TX[tex].metal, roughness: 1 } : {}) }); m.userData.pr = pr; return lite(m); };
@@ -169,7 +169,7 @@ export function frame(dt) {
   gl.info.reset(); if (P.p.y > 3 && P.p.x > 5 && P.p.z < -1 && (camT -= dt) <= 0) { camT = .12; const c = CAMS[camI++ % 4], h = [torch, dust, spot].map(o => o.visible); torch.visible = dust.visible = spot.visible = false; const ev = spot.intensity; spot.visible = true; spot.intensity = 0; gl.setRenderTarget(c.rt); gl.render(scene, c.k); spot.intensity = ev; [torch, dust, spot].forEach((o, i) => o.visible = h[i]); }
   gl.setRenderTarget(main); gl.render(scene, cam); b1.forEach(([a, b], i) => { blur.uniforms.a.value = i ? b1[i - 1][0].texture : main.texture; blur.uniforms.th.value = i ? 0 : .9; blur.uniforms.d.value.set(1 / a.width, 0); draw(blur, b); blur.uniforms.th.value = 0; blur.uniforms.a.value = b.texture; blur.uniforms.d.value.set(0, 1 / a.height); draw(blur, a); }); draw(comp, null);
 }
-window.game = { G, P, W, gl, scene, cam, frame, LV, want, flick, inp, KEY, doorObjs, dir, cand, USE, hits, size, noteObjs, vo, get tgt() { return tgt; }, get expo() { return expo; } };
+window.game = { LB, G, P, W, gl, scene, cam, frame, LV, want, flick, inp, KEY, doorObjs, dir, cand, USE, hits, size, noteObjs, vo, get tgt() { return tgt; }, get expo() { return expo; } };
 $('go').textContent = 'Go inside'; $('go').disabled = false; $('go').onclick = () => { snd.start(); $('title').hidden = true; $('hud').hidden = $('tc').hidden = false; reset(); G.on = true; lockIn(); say(G.touch ? 'Left thumb to walk, drag on the right to look' : 'W A S D to walk, E to use, F for the flashlight', 6); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && live()) pause(); });
 let last = performance.now(); gl.setAnimationLoop(n => { const dt = clamp((n - last) / 1000, .001, .1); last = n; frame(dt); if (dt > .03 && !document.hidden) { if (++slow > 45 && G.q > .7) { G.q = Math.max(.7, Math.min(G.q, devicePixelRatio || 1) - .2); slow = 0; size(); } } else slow = Math.max(0, slow - .5); });

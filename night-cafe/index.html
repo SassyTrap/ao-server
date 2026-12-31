@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>Moonbean's after hours</title>
-<meta name="claude:search" content="A first-person 3D horror exploration game set in a modern two-floor coffee shop and family entertainment venue at night, in the spirit of animatronic-pizzeria games. Walk the café, stage, play zone, arcade, party room and security office with a flashlight and find six notes. Dark, realistic and rainy; there are no characters on screen. Plays on phones and computers.">
+<meta name="claude:search" content="A first-person 3D horror exploration game set in a modern two-floor coffee shop and family entertainment venue at night, in the spirit of animatronic-pizzeria games. Walk the stage, order counter, kitchen, lounge, study, security office and animatronic repair rooms with a flashlight and find six notes. Drawn like an inked storybook with hatched shadows, rainy and dark; there are no characters on screen. Plays on phones and computers.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Lilita+One&family=Reenie+Beanie&display=block">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;overflow:hidden;background:#07060b;color:#efe6d6;font:500 19px/1.35 "Barlow Condensed","Arial Narrow",sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;color-scheme:dark}
@@ -26,9 +26,9 @@ button{font:600 21px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:#efe6d
 <section id="title"><h1>Moonbean’s after hours</h1><p>The coffee shop shut at ten. The performers went out for repair at nine. Read the six notes the staff left behind, then get out.</p><button class="go" id="go" disabled>Loading</button><small>Headphones help. Has flickering lights and sudden noises; you can calm the flicker in the menu.</small></section>
 <section id="note" class="over" hidden><div class="paper"><h2 id="nt"></h2><p id="nb"></p><button id="nc">Put it back</button></div></section>
 <section id="arc" class="over" hidden><div class="cab"><canvas id="ac" width="160" height="144"></canvas><span id="ah">Catch the good ones. Move with A and D, or drag.</span><button id="ax">Walk away</button></div></section>
-<section id="pause" class="over" hidden><div class="box"><h2>Paused</h2><p id="how"></p><label for="sens">Look speed<input id="sens" type="range" min=".3" max="2.5" step=".1" value="1"></label><label for="bri">Brightness<input id="bri" type="range" min=".6" max="2.4" step=".1" value="1"></label><label for="calm">Calm the flicker<input id="calm" type="checkbox"></label><button class="go" id="res">Keep exploring</button><button id="again">Start over</button></div></section>
-<section id="end" class="over" hidden><div class="box"><h2>You got out</h2><p>Three marks on the stage. Three docks in the workshop. All of them empty.
+<section id="pause" class="over" hidden><div class="box"><h2>Paused</h2><p id="how"></p><label for="sens">Look speed<input id="sens" type="range" min=".3" max="2.5" step=".1" value="1"></label><label for="bri">Brightness<input id="bri" type="range" min=".6" max="2.4" step=".1" value="1"></label><label for="ink">Ink and paint<input id="ink" type="range" min="0" max="1" step=".1" value="1"></label><label for="calm">Calm the flicker<input id="calm" type="checkbox"></label><button class="go" id="res">Keep exploring</button><button id="again">Start over</button></div></section>
+<section id="end" class="over" hidden><div class="box"><h2>You got out</h2><p>Two marks on the stage. One bay, one test pad, five spare heads. Nobody in any of them.
 
-So who was walking around upstairs?</p><button class="go" id="stay">Go back in</button></div></section>
+So who kept calling the lift?</p><button class="go" id="stay">Go back in</button></div></section>
 <script type="module" src="main.js"></script>
 </body></html>

@@ -86,7 +86,7 @@ export const KITS = {
       A('World Is Mine', '🎤', 'stage', 'Turns the track into a concert. Everyone else may have to stop and dance.', 'once', (r, g) => { g.weather(r, 'concert', 3, 1); g.others(r).forEach((o) => { if (Math.random() < 0.72) g.stun(o, 2, '💃', 'dance'); else g.emit('dodge', { r: o }); }); }, { when: (r, g) => r.s > g.length * 0.25 }),
       A('Encore Beat', '🎵', 'self', 'Runs to the beat, faster for 4s.', 14, (r, g) => g.boost(r, 1.3, 4)),
     ],
-    passive: P('Crowd Favourite', '📣', 'Every so often the crowd cheers and gives a boost.', { every: 8, near: () => Math.random() < 0.05, use: (r, g) => g.boost(r, 1.26, 1.7) }) },
+    passive: P('Fan Favourite', '📣', 'Every so often a cheer from the fans gives a boost.', { every: 8, near: () => Math.random() < 0.05, use: (r, g) => g.boost(r, 1.26, 1.7) }) },
   Chiaki: { pace: 0.992, dodge: 0.17,
     abilities: [
       A('Flash Photo', '📸', 'attack', 'Blinds everyone close by, then slows them.', 13, (r, g) => { g.emit('flash', { r }); near(r, g, 5).forEach((o) => g.strike(r, o, { stun: 0.8, slow: [0.65, 1.6], icon: '📸' })); }, { when: (r, g) => near(r, g, 5).length }),

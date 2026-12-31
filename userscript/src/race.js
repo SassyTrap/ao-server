@@ -242,7 +242,7 @@ export class RaceDay {
       this.undo(() => cloud.dispose());
     } else if (t.look === 'snack') { m = new THREE.Mesh(this.shapes.food, this.app.world.paint.clone()); m.scale.setScalar(0.4); m.position.set(q.x, 0.03, q.z); } else {
       m = new THREE.Mesh(this.shapes.broth, new THREE.MeshLambertMaterial({ color: '#d98a3a' })); m.scale.set(0.42, 1, 0.42); m.position.set(q.x, 0.03, q.z);
-      for (const [x, z] of [[0.3, 0.2], [-0.35, 0.1], [0.1, -0.4]]) { const n = new THREE.Mesh(this.shapes.ball, new THREE.MeshLambertMaterial({ color: '#fff0b8' })); n.scale.set(0.16, 1.2, 0.16); n.position.set(x, 0, z); m.add(n); }
+      for (const [x, z] of [[0.3, 0.2], [-0.35, 0.1], [0.1, -0.4]]) { const n = new THREE.Mesh(this.shapes.ball, new THREE.MeshLambertMaterial({ color: '#fff0b8' })); n.scale.set(0.3, 0.012, 0.12); n.position.set(x, 0.01, z); m.add(n); }
     }
     this.traps.set(t, this.prop(m));
   }

@@ -1,4 +1,4 @@
-// node moka/prep.mjs  -> moka/moka.bin. Takes the one-piece sculpt (source.glb), cuts it into working parts along its joints,
+// node moka/prep.mjs  -> moka/data.js. Takes the one-piece sculpt (source.glb), cuts it into working parts along its joints,
 // keeps the artist's texture on every piece, and bakes soft contact shading. Units are the sculpt's own; the game scales it.
 import { readFileSync, writeFileSync } from 'node:fs';
 const here = f => new URL(f, import.meta.url), B = readFileSync(here('source.glb')), jl = B.readUInt32LE(12), J = JSON.parse(B.subarray(20, 20 + jl)), bin = B.subarray(28 + jl);
@@ -45,5 +45,5 @@ rim(parts.get('body'), () => [0, 0, -.009], p => Math.abs(hatch(p)) < 2e-4); rim
 // ---- pack ----
 const S = 32767 / 1, meta = { az: +AZ.toFixed(4), parts: [] }, chunks = []; let off = 0, tv = 0, ti = 0; const put = b => { const pad = (4 - b.length % 4) % 4; chunks.push(b, Buffer.alloc(pad)); const o = off; off += b.length + pad; return o; };
 for (const [n, q] of parts) { const k = q.v.length, p = new Int16Array(k * 4), m = new Int8Array(k * 4), c = new Uint16Array(k * 2); q.v.forEach((v, i) => { for (let j = 0; j < 3; j++) { p[i * 4 + j] = Math.round(v[j] * S); m[i * 4 + j] = Math.round(Math.max(-1, Math.min(1, v[3 + j])) * 127); } m[i * 4 + 3] = Math.round(cl(v[6]) * 127); c[i * 2] = Math.round(cl(v[7]) * 65535); c[i * 2 + 1] = Math.round(cl(v[8]) * 65535); }); const ix = k > 65535 ? Uint32Array.from(q.i) : Uint16Array.from(q.i), b = a => Buffer.from(a.buffer, a.byteOffset, a.byteLength); meta.parts.push({ n, k, i: ix.length, p: put(b(p)), m: put(b(m)), c: put(b(c)), x: put(b(ix)) }); tv += k; ti += ix.length / 3; }
-let h = Buffer.from(JSON.stringify(meta)); h = Buffer.concat([h, Buffer.alloc((4 - h.length % 4) % 4, 32)]); const hl = Buffer.alloc(4); hl.writeUInt32LE(h.length); writeFileSync(here('moka.bin'), Buffer.concat([hl, h, ...chunks]));
+let h = Buffer.from(JSON.stringify(meta)); h = Buffer.concat([h, Buffer.alloc((4 - h.length % 4) % 4, 32)]); const hl = Buffer.alloc(4); hl.writeUInt32LE(h.length); writeFileSync(here('data.js'), `// Written by prep.mjs. Moka's cut-up sculpt, as text so any host serves it.\nexport default '${Buffer.concat([hl, h, ...chunks]).toString('base64')}';\n`);
 console.log(`${parts.size} parts, ${tv} points, ${ti} triangles, arm middle z ${AZ.toFixed(3)}, ${((off + h.length) / 1024).toFixed(0)} kB`); for (const [n, q] of parts) console.log(n, q.i.length / 3);

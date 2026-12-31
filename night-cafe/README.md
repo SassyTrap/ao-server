@@ -24,8 +24,9 @@ Tap a choice, or press its number (1 to 5). Escape opens the menu.
 ## Files
 
 - `repair.js`: the repair bench: scene, lights, tiled floor, Moka's joints and insides, choices, finale
+- The bench has three light sources: the hanging lamp (`LAMP`, brightness `LP`), your torch in close-ups, and his eyes. The room behind is left black on purpose
 - `tools.js`: the hand tools, fuses, bulbs and gears
-- `moka/`: Moka's supplied sculpt (`source.glb`). `prep.mjs` cuts it into 14 moving parts and writes `moka.bin`; `moka.jpg` is its texture; `load.js` reads both
+- `moka/`: Moka's supplied sculpt (`source.glb`). `prep.mjs` cuts it into 14 moving parts and writes `data.js`; `moka.jpg` is its texture; `load.js` reads both
 - `cafe.js`: rooms, walls, props, lights and collision, as data. `ROOMS` is the floor plan
 - `bake.mjs`: ray-traces the lighting into `light.png` (soft shadows, three bounces, four light circuits)
 - `tex.js`: surfaces painted at load, and the sheet that holds all printed art

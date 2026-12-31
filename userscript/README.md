@@ -38,10 +38,22 @@ Any script on the page can listen for these events, including the site's own.
 ## Change it
 
 Edit `src/`, then run `npm install` and `npm run build`. The town layout is in
-`src/world.js`, behaviour in `src/people.js`, and the camera, photos and buttons
-in `src/app.js`.
+`src/world.js`, behaviour in `src/people.js`, Acro in `src/acro.js`, and the
+camera, photos and buttons in `src/app.js`.
 
-Models are downloaded when needed from
+- **Objects:** list the KayKit models you want in `assets/objects.json`, then run
+  `node make-objects.mjs <folder with the KayKit packs>`.
+- **Standalone page:** `page/` works on any web host. Its character files aren't
+  in this repository. Make them with
+  `node make-page-models.mjs <folder with the original .glb files>`.
+
+## Credits
+
+Furniture, food, buildings, cars and trees are from the City Builder, Restaurant,
+Furniture and Medieval Hexagon packs by [Kay Lousberg](https://www.kaylousberg.com)
+(CC0).
+
+Characters other than Acro are downloaded when needed from
 [lihaohong6/BlueArchiveModels](https://github.com/lihaohong6/BlueArchiveModels)
 and are not included here. The characters belong to their owners (Blue Archive,
 Nexon Games).

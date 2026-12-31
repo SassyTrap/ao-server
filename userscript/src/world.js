@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { objectGeometry } from './objects.js';
 
 // Town is centred on 0,0. +z is "towards the viewer". Characters are ~0.95 tall.
 export const HALF = { x: 7.5, z: 6.5 };
@@ -30,6 +31,13 @@ class Builder {
   box(color, w, h, d, x, y, z, ry) { this.add(new THREE.BoxGeometry(w, h, d), color, x, y + h / 2, z, ry); }
   cyl(color, r, h, x, y, z, sides = 10, top = r) { this.add(new THREE.CylinderGeometry(top, r, h, sides), color, x, y + h / 2, z); }
   ball(color, r, x, y, z, detail = 1) { this.add(new THREE.IcosahedronGeometry(r, detail), color, x, y, z); }
+  // A ready-made object from assets/objects.bin. Scale is one number or [x, y, z].
+  model(name, x, y, z, scale = 1, ry = 0) {
+    const g = objectGeometry(name).toNonIndexed();
+    const s = Array.isArray(scale) ? new THREE.Vector3(...scale) : new THREE.Vector3(scale, scale, scale);
+    g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), s));
+    this.parts.push(g);
+  }
   mesh(material) {
     const mesh = new THREE.Mesh(mergeGeometries(this.parts), material);
     this.parts.forEach((p) => p.dispose());
@@ -88,6 +96,8 @@ export class World {
     b.box('#a5805c', X * 2 - 0.5, 0.9, Z * 2 - 0.5, 0, -1.4, 0);
     b.box('#8a6849', X * 2 - 2.4, 0.8, Z * 2 - 2.4, 0, -2.2, 0);
 
+    this.street(b);
+
     // Paving: a plaza, with paths leading off it
     b.cyl('#e6dcc8', 2.9, 0.02, 0, 0, 0, 28);
     b.cyl('#d5c8b0', 2.0, 0.025, 0, 0, 0, 28);
@@ -105,11 +115,10 @@ export class World {
     for (const [x, z, face] of [[-2.5, 0.9, Math.PI / 2], [2.5, 0.9, -Math.PI / 2], [-1.75, 5.2, Math.PI], [1.75, 5.2, Math.PI]]) this.bench(b, x, z, face);
     for (const [x, z, s] of [[-6.8, 0.2, 1], [6.8, -1, 1.1], [6.7, 5.8, 1.15], [-6.8, 5.8, 0.95], [3.6, 5.8, 0.85], [-3.8, 5.8, 0.9], [0, -5.7, 1.1], [1.1, -5.2, 0.8]]) this.tree(b, x, z, s);
     for (const [x, z] of [[-1.4, -2.7], [1.4, -2.7], [-3.1, 2.9], [3.1, 2.9]]) this.lamp(b, x, z);
-    for (const [x, z] of [[-1.3, -5.9], [1.9, -6], [-7, 1.3], [7, 0.2], [0, 6], [-5.3, 6], [5.2, 6]]) b.ball('#5fa552', 0.32, x, 0.14, z);
+    for (const [x, z] of [[-7, 1.3], [7, 0.2], [0, 6], [-5.3, 6], [5.2, 6]]) b.model('city/bush', x, 0, z, 1.5);
+    for (const [x, z, n, k] of [[-6.9, 4.9, 'A', 1.6], [6.9, 3.2, 'C', 1.3], [-2.6, 6, 'C', 1], [2.9, -5.9, 'A', 1.2], [7, 4.4, 'A', 1.2]]) b.model(`land/rock_single_${n}`, x, 0, z, k, x);
 
-    for (const [x, y, z, s] of [[-11, -2, -7, 1.6], [11, -1.4, -5, 1.9], [9, -3, 8, 1.4], [-10, -3.2, 7, 1.5], [1, -3.4, -13, 2]]) {
-      b.ball('#ffffff', s, x, y, z); b.ball('#ffffff', s * 0.7, x + s, y - 0.2, z + 0.3); b.ball('#ffffff', s * 0.65, x - s, y - 0.25, z);
-    }
+    for (const [x, y, z, k, n] of [[-11, -2.4, -7, 1.3, 'big'], [11.5, -1.8, -3, 1.4, 'big'], [9.5, -3, 8, 1.2, 'small'], [-10.5, -3.2, 7, 1.4, 'small'], [1, -4, -15, 1.8, 'big'], [-13, 4.6, -14, 1.2, 'small'], [12, 5.4, -15, 1.3, 'big']]) b.model(`land/cloud_${n}`, x, y, z, k, x);
 
     this.scene.add(b.mesh(this.paint));
   }
@@ -129,15 +138,38 @@ export class World {
     this.scene.add(this.drops);
   }
 
+  // The road behind town. Its buildings hide when the camera goes behind them.
+  street(b) {
+    b.box('#86c56a', HALF.x * 2, 0.5, 5.6, 0, -0.5, -9.3);
+    b.box('#a5805c', HALF.x * 2 - 0.5, 0.9, 5.6, 0, -1.4, -9.05);
+    b.box('#d6dbe2', HALF.x * 2, 0.05, 0.6, 0, 0, -6.95);
+    b.box('#6d7684', HALF.x * 2, 0.02, 1.6, 0, 0, -8.05);
+    b.box('#d6dbe2', HALF.x * 2, 0.05, 3.25, 0, 0, -10.475);
+    for (let x = -6.8; x < 7; x += 1.36) b.box('#f4f6f8', 0.6, 0.025, 0.07, x, 0, -8.05);
+    b.model('city/car_hatchback', 4.6, 0.12, -8.55, 1.5, Math.PI / 2);
+    b.model('city/firehydrant', 0.6, 0.05, -6.9, 1.6);
+
+    const row = new Builder();
+    [['A', -6.1], ['F', -2.9], ['D', 0.7], ['H', 4.25]].forEach(([n, x]) => row.model(`city/building_${n}_withoutBase`, x, -0.14, -10.5, 1.85));
+    row.model('city/watertower', 0.7, 4.1, -10.6, 1.5);
+    const mesh = row.mesh(this.paint);
+    this.scene.add(mesh);
+    this.walls.push({ mesh, hidden: (p) => p.z < -8.6 });
+
+    const cab = new Builder();
+    cab.model('city/car_taxi', 0, 0.12, 0, 1.5, Math.PI / 2);
+    this.taxi = cab.mesh(this.paint);
+    this.taxi.matrixAutoUpdate = true; this.taxi.castShadow = false;
+    this.taxi.position.z = -7.62;
+    this.scene.add(this.taxi);
+  }
+
   bench(b, x, z, face) {
     const c = Math.cos(face), s = Math.sin(face);
     const at = (r, f) => [x + r * c + f * s, z - r * s + f * c];
-    const put = (color, w, h, d, r, y, f) => { const [px, pz] = at(r, f); b.box(color, w, h, d, px, y, pz, face); };
-    put('#c98d56', 1.2, 0.04, 0.34, 0, 0.17, 0);
-    put('#c98d56', 1.2, 0.13, 0.04, 0, 0.3, -0.19);
-    for (const r of [-0.5, 0.5]) { put('#5b6675', 0.05, 0.17, 0.3, r, 0, 0); put('#5b6675', 0.05, 0.42, 0.04, r, 0, -0.2); }
+    b.model('city/bench', x, 0, z, [3, 1.95, 2.5], face);
     const sideways = Math.abs(s) > 0.5;
-    this.solid(x, z, sideways ? 0.4 : 1.2, sideways ? 1.2 : 0.4, 0.45);
+    this.solid(x, z, sideways ? 0.4 : 1.2, sideways ? 1.2 : 0.4, 0.2);
     for (const r of [-0.32, 0.32]) {
       const [sx, sz] = at(r, 0.0), [ax, az] = at(r, 0.52);
       this.spot('bench', ax, az, face, { seat: { x: sx, z: sz, h: 0.21 } });
@@ -147,23 +179,19 @@ export class World {
   }
 
   tree(b, x, z, s) {
-    b.cyl('#8d6644', 0.09 * s, 0.7 * s, x, 0, z, 6, 0.06 * s);
-    b.ball('#5cae58', 0.55 * s, x, 1.05 * s, z);
-    b.ball('#74c266', 0.4 * s, x + 0.22 * s, 1.42 * s, z + 0.1 * s);
-    b.ball('#68b85f', 0.36 * s, x - 0.3 * s, 1.3 * s, z - 0.08 * s);
+    b.model(x * z > 0 ? 'land/tree_single_A' : 'land/tree_single_B', x, 0.1, z, [2 * s, 1.75 * s, 2 * s], x * 3);
     this.solid(x, z, 0.3, 0.3, 1.8 * s);
   }
 
   lamp(b, x, z) {
-    b.cyl('#48546a', 0.07, 0.08, x, 0, z, 8);
-    b.cyl('#48546a', 0.025, 1.45, x, 0, z, 6);
-    b.box('#48546a', 0.2, 0.03, 0.2, x, 1.64, z);
+    const side = x < 0 ? 1 : -1; // the arm reaches in over the path
+    b.model('city/streetlight', x, 0, z, 1.75, side > 0 ? Math.PI : 0);
     this.solid(x, z, 0.15, 0.15, 0.4);
-    const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, 0.14), new THREE.MeshBasicMaterial());
-    bulb.position.set(x, 1.54, z);
+    const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 0.08), new THREE.MeshBasicMaterial());
+    bulb.position.set(x + side * 0.33, 1.6, z);
     this.scene.add(bulb);
     this.lamps.push(bulb.material);
-    this.pool(x, z, 2.6);
+    this.pool(x + side * 0.33, z, 2.6);
   }
 
   // Fake light on the ground: far cheaper on a phone than real lamps.
@@ -185,76 +213,78 @@ export class World {
     back.box('#fbeedd', 5, 1.9, 0.1, -4.5, 0, -6.4);
     back.box('#7fb8a4', 5.02, 0.6, 0.12, -4.5, 0, -6.4);
     back.box('#8d6644', 5.1, 0.08, 0.16, -4.5, 1.9, -6.4);
-    back.box('#8d6644', 2.4, 0.04, 0.22, -5.2, 1.15, -6.25);
-    ['#e2725b', '#f2c14e', '#7fb8a4', '#ffffff', '#4f7cac', '#e2725b', '#f2c14e'].forEach((c, i) => back.cyl(c, 0.055, 0.15, -6.2 + i * 0.33, 1.19, -6.25, 8));
+    for (const x of [-5.7, -4.9]) back.model('food/kitchencabinet', x, 0, -6.35, 0.4);
+    back.model('home/pictureframe_medium', -2.45, 0.95, -6.34, 0.4);
     const left = new Builder();
     left.box('#fbeedd', 0.1, 1.9, 4.1, -7.0, 0, -4.4);
     left.box('#7fb8a4', 0.12, 0.6, 4.12, -7.0, 0, -4.4);
     left.box('#8d6644', 0.16, 0.08, 4.2, -7.0, 1.9, -4.4);
-    left.box('#ffffff', 0.14, 0.75, 1.3, -7.0, 0.8, -3.8);
-    left.box('#a9dcf0', 0.16, 0.63, 1.16, -7.0, 0.86, -3.8);
+    left.box('#ffffff', 0.14, 0.75, 1.1, -7.0, 0.85, -4.7);
+    left.box('#a9dcf0', 0.16, 0.63, 0.96, -7.0, 0.91, -4.7);
+    left.model('home/shelf_B_large_decorated', -6.94, 1.1, -3.3, 0.45, Math.PI / 2);
     const backMesh = back.mesh(this.paint), leftMesh = left.mesh(this.paint);
     const name = sign('CAFÉ', 1.3, 0.42, '#2f5d50', '#fff4dc');
-    name.position.set(-3.1, 1.35, -6.33);
+    name.position.set(-3.45, 1.45, -6.33);
     backMesh.add(name);
     this.scene.add(backMesh, leftMesh);
     this.walls.push({ mesh: backMesh, hidden: (p) => p.z < -6.4 }, { mesh: leftMesh, hidden: (p) => p.x < -7 });
     this.solid(-4.5, -6.4, 5, 0.2, 1.9); this.solid(-7, -4.4, 0.2, 4.1, 1.9);
 
-    // Counter with a cake case and coffee machine
-    b.box('#8d6644', 2.6, 0.42, 0.5, -5.2, 0.03, -5.35);
-    b.box('#f3e4cc', 2.7, 0.04, 0.58, -5.2, 0.45, -5.35);
-    b.box('#d7eef5', 0.7, 0.2, 0.36, -5.9, 0.49, -5.35);
-    b.box('#4b5563', 0.36, 0.28, 0.3, -4.5, 0.49, -5.4);
-    this.solid(-5.2, -5.35, 2.7, 0.58, 0.7);
-    this.spot('counter', -5.5, -4.75, Math.PI); this.spot('counter', -4.7, -4.75, Math.PI);
+    // Kitchen along the back, with a serving counter in front of it
+    [['food/fridge_A_decorated', -6.5], ['food/kitchencounter_sink', -5.7], ['food/stove_multi_decorated', -4.9], ['food/kitchencounter_straight_decorated', -4.1], ['food/oven', -3.3]]
+      .forEach(([n, x]) => b.model(n, x, 0.03, -5.92, 0.4));
+    this.solid(-4.9, -5.92, 4, 0.85, 1);
+    for (const x of [-6.1, -4.9]) b.model('food/kitchentable_B_large', x, 0.03, -5.05, [0.4, 0.42, 0.28]);
+    this.solid(-5.5, -5.05, 2.4, 0.56, 0.5);
+    b.model('food/menu', -5.5, 0.45, -5.0, 0.3);
+    b.model('food/food_burger', -6.3, 0.45, -5.05, 0.2); b.model('food/food_dinner', -5.95, 0.45, -5.08, 0.2); b.model('food/food_burger', -5.05, 0.45, -5.05, 0.2);
+    ['A', 'B', 'C'].forEach((n, i) => b.model(`food/jar_${n}_medium`, -4.72 + i * 0.17, 0.45, -5.08, 0.26));
+    this.spot('counter', -5.9, -4.45, Math.PI); this.spot('counter', -4.7, -4.45, Math.PI);
 
-    for (const [x, z] of [[-5.7, -3.4], [-3.3, -4.0]]) {
-      b.cyl('#8d6644', 0.04, 0.32, x, 0.03, z, 6);
-      b.cyl('#fff8ec', 0.34, 0.035, x, 0.35, z, 14);
-      b.cyl('#ffffff', 0.05, 0.06, x - 0.12, 0.385, z + 0.05, 8);
-      b.cyl('#f6b7c1', 0.06, 0.05, x + 0.13, 0.385, z - 0.04, 6);
+    for (const [x, z, meals] of [[-4.85, -3.25, ['food_burger', 'food_stew']], [-2.95, -4.2, ['food_dinner', 'food_burger']]]) {
+      b.model('food/table_round_A_small', x, 0.03, z, [0.44, 0.36, 0.44]);
       this.solid(x, z, 0.62, 0.62, 0.4);
-      for (const side of [-1, 1]) {
-        const cx = x + side * 0.55;
-        b.cyl('#7fb8a4', 0.17, 0.05, cx, 0.19, z, 10);
-        b.cyl('#8d6644', 0.03, 0.18, cx, 0.03, z, 6);
-        this.solid(cx, z, 0.3, 0.3, 0.2);
-        this.spot('cafe', cx, z + 0.5, side * -Math.PI / 2, { seat: { x: cx, z, h: 0.24 } });
-      }
+      [-1, 1].forEach((side, i) => {
+        b.model(`food/${meals[i]}`, x + side * 0.16, 0.39, z + side * 0.05, 0.17);
+        const cx = x + side * 0.6, face = side * -Math.PI / 2;
+        b.model('food/chair_A', cx, 0.03, z, 0.42, face);
+        this.solid(cx, z, 0.3, 0.3, 0.45);
+        this.spot('cafe', cx, z + 0.5, face, { seat: { x: cx - side * 0.05, z, h: 0.27 } });
+      });
+      this.spot('cafe', x, z + 0.65, Math.PI, { wheels: true });
     }
-    this.spot('cafe', -5.7, -2.75, Math.PI, { wheels: true }); this.spot('cafe', -3.3, -3.35, Math.PI, { wheels: true });
-    b.box('#e2725b', 0.32, 0.26, 0.32, -2.25, 0.03, -6.05); b.ball('#4d9a58', 0.28, -2.25, 0.5, -6.05);
-    this.solid(-2.25, -6.05, 0.4, 0.4, 0.6);
+
+    // Sofa corner
+    b.model('home/rug_oval_A', -6.35, 0.03, -3.3, [0.4, 0.2, 0.45], Math.PI / 2);
+    b.model('home/couch_pillows', -6.62, 0.03, -3.3, 0.4, Math.PI / 2);
+    this.solid(-6.6, -3.3, 0.64, 1.2, 0.5);
+    for (const z of [-3.53, -3.07]) this.spot('sofa', -5.9, z, Math.PI / 2, { seat: { x: -6.36, z, h: 0.29 } });
+    b.model('home/lamp_standing', -6.72, 0.03, -2.5, 0.46);
+    this.solid(-6.72, -2.5, 0.2, 0.2, 1.1);
+    b.model('home/cactus_medium_A', -2.3, 0.03, -6.0, 0.55);
+    this.solid(-2.3, -6.0, 0.45, 0.45, 0.5);
     this.pool(-4.5, -4.2, 5);
   }
 
   shop(b) {
-    b.box('#f7f9fc', 4.2, 1.9, 2.4, 4.7, 0, -4.9);
-    b.box('#4a90d9', 4.24, 0.34, 2.44, 4.7, 1.55, -4.9);
-    b.box('#dfe6ee', 4.3, 0.08, 2.5, 4.7, 1.9, -4.9);
-    b.box('#b9c3cf', 0.8, 0.3, 0.6, 5.7, 1.98, -5.2);
-    b.box('#48546a', 2.3, 0.98, 0.04, 3.95, 0.3, -3.7);
-    b.box('#48546a', 0.98, 1.3, 0.04, 5.95, 0, -3.7);
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.88), new THREE.MeshBasicMaterial());
-    glass.position.set(3.95, 0.79, -3.67);
-    const door = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 1.22), glass.material);
-    door.position.set(5.95, 0.65, -3.67);
-    this.window = glass.material;
-    this.scene.add(glass, door);
-    // Goods in the window
-    ['#e2725b', '#f2c14e', '#5cae58', '#4f7cac', '#e58fb0', '#f2c14e', '#7fb8a4'].forEach((c, i) => {
-      b.box(c, 0.2, 0.2 + (i % 3) * 0.07, 0.05, 3.05 + i * 0.3, 0.36, -3.65);
-    });
-    for (let i = 0; i < 7; i++) b.box(i % 2 ? '#ffffff' : '#e2725b', 0.34, 0.05, 0.45, 2.93 + i * 0.34, 1.36, -3.5);
-    const name = sign('ANGEL MART', 2.4, 0.3, '#4a90d9', '#ffffff');
-    name.position.set(4.7, 1.72, -3.66);
+    b.model('city/building_E_withoutBase', 4.7, -0.14, -5.0, [2, 1.6, 1.75]);
+    const name = sign('ANGEL MART', 2.2, 0.28, '#fff4dc', '#b3372e');
+    name.position.set(4.7, 1.38, -3.84);
     this.scene.add(name);
-    this.solid(4.7, -4.9, 4.2, 2.4, 1.95);
-    this.spot('shop', 3.4, -3.15, Math.PI); this.spot('shop', 4.4, -3.15, Math.PI);
+    this.solid(4.7, -5.0, 4.05, 2.4, 3);
+    // Fresh things out front, boxes and bins round the side
+    ['tomatoes', 'carrots', 'lettuce', 'buns'].forEach((n, i) => {
+      const x = i < 2 ? 3.05 + i * 0.6 : 5.75 + (i - 2) * 0.6;
+      b.model(`food/crate_${n}`, x, 0, -3.62, 0.27);
+      this.solid(x, -3.62, 0.54, 0.54, 0.25);
+    });
+    b.model('city/dumpster', 7.05, 0, -4.7, 1.5, -Math.PI / 2);
+    b.model('city/box_A', 7.0, 0, -3.75, 1.5, 0.3);
+    this.solid(7.05, -4.7, 0.55, 0.9, 0.5); this.solid(7, -3.75, 0.35, 0.35, 0.3);
+    this.spot('shop', 3.35, -3.0, Math.PI); this.spot('shop', 6.05, -3.0, Math.PI);
 
     // Vending machines on the café-facing side of the shop
-    [['#e2483d', 1.95], ['#3d7fe2', 1.2]].forEach(([c, x], i) => {
+    [['#e2483d', 1.75], ['#3d7fe2', 1.0]].forEach(([c, x], i) => {
       b.box(c, 0.62, 1.15, 0.42, x + 0.15, 0, -4.0);
       const front = sign(i ? 'DRINKS' : 'COLA', 0.5, 0.16, '#ffffff', c);
       front.position.set(x + 0.15, 1.02, -3.78);
@@ -273,7 +303,8 @@ export class World {
     for (const sx of [-1.05, 1.05]) for (const sz of [-0.95, 0.22]) b.box('#6b3f2a', 0.07, 1.5, 0.07, x + sx, 0, z + sz);
     b.box('#c8443a', 2.6, 0.08, 1.8, x, 1.5, z - 0.3);
     b.box('#a8342c', 2.6, 0.08, 0.9, x, 1.58, z - 0.3);
-    b.cyl('#9aa5b1', 0.17, 0.2, x - 0.6, 0.5, z - 0.12, 10); b.cyl('#9aa5b1', 0.13, 0.15, x + 0.75, 0.5, z - 0.15, 10);
+    b.model('food/pot_A_stew', x - 0.72, 0.5, z - 0.12, 0.26); b.model('food/pot_large', x + 0.72, 0.5, z - 0.12, 0.22);
+    b.model('food/crate_carrots', x + 0.5, 0, z - 0.6, 0.2); b.model('land/barrel', x - 0.65, 0, z - 0.6, 1.7);
     const name = sign('RAMEN', 2, 0.3, '#fff4dc', '#b3372e');
     name.position.set(x, 1.34, z + 0.58);
     const reverse = name.clone();
@@ -281,11 +312,9 @@ export class World {
     this.scene.add(name, reverse);
     this.solid(x, z, 2.3, 0.55, 0.5); this.solid(x, z - 0.95, 2.2, 0.1, 0.3);
     for (const sx of [-0.65, 0, 0.65]) {
-      b.cyl('#ffffff', 0.09, 0.07, x + sx, 0.5, z + 0.14, 10, 0.12);
-      b.cyl('#e8b04b', 0.105, 0.012, x + sx, 0.56, z + 0.14, 10);
+      b.model('food/food_stew', x + sx, 0.5, z + 0.13, 0.24);
       if (sx > 0) { this.spot('ramen', x + sx + 0.1, z + 0.72, Math.PI, { wheels: true }); continue; } // no stool here, so a wheelchair fits
-      b.cyl('#6b3f2a', 0.04, 0.24, x + sx, 0, z + 0.56, 6);
-      b.cyl('#c8443a', 0.15, 0.05, x + sx, 0.24, z + 0.56, 10);
+      b.model('food/chair_stool', x + sx, 0, z + 0.56, [0.42, 0.56, 0.42]);
       this.solid(x + sx, z + 0.56, 0.28, 0.28, 0.2);
       this.spot('ramen', x + sx, z + 1.0, Math.PI, { seat: { x: x + sx, z: z + 0.56, h: 0.29 } });
     }
@@ -302,6 +331,8 @@ export class World {
       b.box('#4d9a58', 0.02, h, 0.02, fx, 0.13, fz);
       b.ball(petals[(i * 3) % 5], 0.055, fx, 0.15 + h, fz, 0);
     }
+    b.model('land/bucket_water', x + 1.45, 0, z + 0.3, 1.5); b.model('land/barrel', x + 1.5, 0, z - 0.2, 1.7);
+    this.solid(x + 1.48, z, 0.35, 0.8, 0.35);
     this.solid(x, z, 2.4, 0.9, 0.3);
     this.spot('flowers', x - 0.6, z + 0.85, Math.PI); this.spot('flowers', x + 0.5, z - 0.85, 0);
 
@@ -425,7 +456,6 @@ export class World {
 
   setTime(name) {
     const t = TIMES[name];
-    this.window.color.set(t.glow ? '#ffe2a0' : '#a9dcf0');
     this.lamps.forEach((m) => m.color.set(t.glow ? '#ffe9b0' : '#f4f1e6'));
     this.lit.forEach((m) => { m.visible = t.glow > 0; m.material.opacity = t.glow * 0.5; });
   }
@@ -440,6 +470,11 @@ export class World {
       this.drops.setMatrixAt(i, m);
     }
     this.drops.instanceMatrix.needsUpdate = true;
+    // The taxi drives through, growing in and out at the ends of the street
+    const trip = (time * 0.09) % 1.6;
+    this.taxi.visible = trip < 1;
+    this.taxi.position.x = -6.8 + trip * 13.6;
+    this.taxi.scale.setScalar(Math.max(0.001, THREE.MathUtils.smoothstep(Math.min(trip, 1 - trip), 0, 0.06)));
     this.cat.scale.y = 1 + Math.sin(time * 2.2) * 0.025;
   }
 }

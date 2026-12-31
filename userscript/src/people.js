@@ -14,7 +14,12 @@ const ACTIVITIES = {
   ] },
   cafe: { secs: [12, 22], options: [
     { text: 'having coffee', icons: ['☕', '😊'], pose: 'sip', prop: 'cup' },
-    { text: 'eating cake', icons: ['🍰', '😋'], pose: 'sip' },
+    { text: 'eating lunch', icons: ['🍔', '😋'], pose: 'sip' },
+  ] },
+  sofa: { secs: [10, 20], options: [
+    { text: 'relaxing on the sofa', icons: ['😌', '🎵', '💤'] },
+    { text: 'reading', icons: ['📖', '🤔'], pose: 'hold', prop: 'book' },
+    { text: 'gaming on their phone', icons: ['🎮', '😆', '📱'], pose: 'hold', prop: 'phone' },
   ] },
   counter: { secs: [4, 7], options: [{ text: 'ordering', icons: ['🍩', '☕', '🤔'] }] },
   ramen: { secs: [12, 20], options: [{ text: 'eating ramen', icons: ['🍜', '😋', '🔥'], pose: 'sip' }] },
@@ -244,7 +249,7 @@ export class Person {
       if (spot.seat) { this.seat = spot.seat; this.standAt = { x: spot.x, z: spot.z }; }
       this.pose = activity.pose || null;
       this.setProp(activity.prop);
-    }, `going to ${{ bench: 'sit down', cafe: 'the café', counter: 'the café', ramen: 'get ramen', vending: 'the vending machine', shop: 'the shop', fountain: 'the fountain', flowers: 'the flowers', cat: 'see the cat' }[spot.kind]}`);
+    }, `going to ${{ bench: 'sit down', sofa: 'the café sofa', cafe: 'the café', counter: 'the café', ramen: 'get ramen', vending: 'the vending machine', shop: 'the shop', fountain: 'the fountain', flowers: 'the flowers', cat: 'see the cat' }[spot.kind]}`);
   }
 
   meet(other) {

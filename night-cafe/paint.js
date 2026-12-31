@@ -30,6 +30,6 @@ export function painter(pass, { main, b1, time, HF }) {
     vec3 lc=mix(vec3(.27,.21,.40),vec3(.055,.035,.09),smoothstep(.07,.17,l));x=mix(x,lc,line*k*mix(.5,.92,smoothstep(.06,.2,l)));
     // paper tooth and a soft vignette
     vec2 g2=floor(u/px/max(1.,w));x*=1.+(h(g2)-.5)*.07*k;x+=(h(u/px+fract(t))-.5)*.012;vec2 v=u-.5;x*=1.-dot(v,v)*.8;gl_FragColor=vec4(x,1.);}`, inkU);
-  return { size(a, b) { flat.setSize(a, b); px.value.set(1 / a, 1 / b); inkU.w.value = Math.max(1, b / 620); },
+  return { size(a, b) { flat.setSize(a, b); px.value.set(1 / a, 1 / b); inkU.w.value = Math.max(1, Math.sqrt(a * b) / 850); },
     draw(draw, cam, e, k) { grade.uniforms.e.value = e; draw(grade, flat); cam.updateMatrixWorld(); inkU.inv.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); inkU.near.value = cam.near; inkU.far.value = cam.far; inkU.k.value = k; inkU.ang.value = 2 * Math.tan(cam.fov * Math.PI / 360) * px.value.y; draw(ink, null); } };
 }

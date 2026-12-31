@@ -1,0 +1,28 @@
+// node routes.mjs  -> routes.js. Checks every place and choice, then finds a clear walking route for each one.
+import { writeFileSync } from 'node:fs';
+import { build } from './cafe.js';
+import { PLACES, ACTS, START } from './places.js';
+const W = build(), S = .1, R = .24, STEP = .36, bad = [], cells = new Map();
+for (const b of W.solids) for (let i = Math.floor(b.lo.x - .5); i <= Math.floor(b.hi.x + .5); i++) for (let k = Math.floor(b.lo.z - .5); k <= Math.floor(b.hi.z + .5); k++) { const q = i + ',' + k; cells.has(q) ? cells.get(q).push(b) : cells.set(q, [b]); }
+const near = (x, z) => cells.get(Math.floor(x) + ',' + Math.floor(z)) || [];
+// Height you would stand at here coming from height y, or null if something is in the way.
+function stand(x, y, z, r = R) { let g = -9; const l = near(x, z).filter(b => x + r > b.lo.x && x - r < b.hi.x && z + r > b.lo.z && z - r < b.hi.z); for (const b of l) if (b.hi.y <= y + STEP && b.hi.y > g) g = b.hi.y; if (g < y - .45) return null; for (const b of l) if (b.hi.y > g + .001 && b.lo.y < g + 1.7) return null; return g; }
+const clear = (a, b, r) => { const l = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.ceil(l / .05); let y = a[1]; for (let i = 0; i <= n; i++) { const t = n ? i / n : 1, q = stand(a[0] + (b[0] - a[0]) * t, y, a[2] + (b[2] - a[2]) * t, r); if (q === null) return false; y = q; } return Math.abs(y - b[1]) < .06; };
+function route(a, b) {
+  const key = (i, k, y) => i * 4001 + k + ',' + Math.round(y * 10), si = Math.round(a[0] / S), sk = Math.round(a[2] / S), open = [[]], best = new Map(), from = new Map(), h = (x, z) => Math.hypot(x - b[0], z - b[2]) + Math.abs(b[1] - a[1]) * 0, put = (f, n) => { const q = Math.round(f * 10); (open[q] ||= []).push(n); };
+  put(h(...[a[0], a[2]]), [si, sk, a[1], 0]); best.set(key(si, sk, a[1]), 0); let end = null;
+  for (let f = 0; f < open.length && !end; f++) { const o = open[f]; while (o?.length) { const [i, k, y, g] = o.pop(), id = key(i, k, y); if (g > best.get(id) + 1e-6) continue; if (Math.hypot(i * S - b[0], k * S - b[2]) < S && Math.abs(y - b[1]) < .3) { end = [id, i, k, y]; break; }
+    for (let di = -1; di < 2; di++) for (let dk = -1; dk < 2; dk++) if (di || dk) { const x = (i + di) * S, z = (k + dk) * S, y2 = stand(x, y, z); if (y2 === null) continue; const c = Math.hypot(di, dk) * S * (stand(x, y, z, .42) === null ? 2.6 : 1), n = key(i + di, k + dk, y2), G = g + c; if (G < (best.get(n) ?? 1e9) - 1e-6) { best.set(n, G); from.set(n, [id, i, k, y]); const F = G + h(x, z); if (F < 60) put(Math.max(F, f / 10), [i + di, k + dk, y2, G]); } } } }
+  if (!end) return null; let p = [b], c = end; while (c) { p.push([c[1] * S, c[3], c[2] * S]); c = from.get(c[0]); } p[p.length - 1] = a; p.reverse();
+  // pull the string tight, keeping a little shoulder room, then round the corners
+  const o = [p[0]]; let i = 0; while (i < p.length - 1) { let j = p.length - 1; while (j > i + 1 && !clear(p[i], p[j], .32)) j--; if (j === i + 1) { j = p.length - 1; while (j > i + 1 && !clear(p[i], p[j], R)) j--; } o.push(p[j]); i = j; }
+  const r = [o[0]]; for (let k = 1; k + 1 < o.length; k++) { const [u, v, w] = [o[k - 1], o[k], o[k + 1]], toward = (s, d) => { const l = Math.hypot(d[0] - s[0], d[2] - s[2]), t = Math.min(.45, l / 2) / (l || 1); return [s[0] + (d[0] - s[0]) * t, 0, s[2] + (d[2] - s[2]) * t]; }, A = toward(v, u), B = toward(v, w); for (const t of [0, .25, .5, .75, 1]) r.push([0, 1, 2].map(q => A[q] * (1 - t) ** 2 + v[q] * 2 * t * (1 - t) + B[q] * t * t)); } r.push(o.at(-1)); return r.map(q => [+q[0].toFixed(2), +q[2].toFixed(2)]);
+}
+const pos = {}; for (const [id, p] of Object.entries(PLACES)) { const f = p.f || 0, n = p.to.length + (p.do?.length || 0); if (n < 2 || n > 5) bad.push(`${id} has ${n} choices`); for (const a of p.do || []) { if (!ACTS[a]) bad.push(`${id}: no action ${a}`); else if (ACTS[a].use && !W.use.some(u => u.id === ACTS[a].use)) bad.push(`${id}: no prop ${ACTS[a].use}`); } for (const [t] of p.to) if (!PLACES[t]) bad.push(`${id}: no place ${t}`); if (!p.near) { const y = stand(p.at[0], f + .36, p.at[1]) ?? stand(p.at[0], f, p.at[1]); if (y === null) bad.push(`${id} stands inside something`); pos[id] = [p.at[0], y ?? f, p.at[1]]; } }
+// seats are reached from the nearest standing place
+const out = {}, home = {}; for (const [id, p] of Object.entries(PLACES)) if (p.near) home[id] = p.to.map(t => t[0]).find(t => !PLACES[t].near);
+const seen = new Set([START]), q = [START]; while (q.length) for (const [t] of PLACES[q.pop()].to) if (!seen.has(t)) { seen.add(t); q.push(t); if (t === 'carG') { seen.add('carU'); q.push('carU'); } } for (const id in PLACES) if (!seen.has(id)) bad.push(`${id} cannot be reached`);
+let long = 0; for (const [id, p] of Object.entries(PLACES)) for (const [t] of p.to) { const a = home[id] || id, b = home[t] || t; if (a === b || out[a + '>' + b]) continue; const r = route(pos[a], pos[b]); if (!r) { bad.push(`no way to walk from ${a} to ${b}`); continue; } let l = 0; for (let i = 1; i < r.length; i++) l += Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]); long = Math.max(long, l); if (l > 15) console.log('long walk', a, b, l.toFixed(1)); out[a + '>' + b] = r; }
+if (bad.length) { console.error(bad.join('\n')); process.exit(1); }
+writeFileSync(new URL('routes.js', import.meta.url), `// Made by routes.mjs. Walking routes between places, as x, z points.\nexport const HOME = ${JSON.stringify(home)};\nexport const ROUTES = {\n${Object.entries(out).map(([k, v]) => `  '${k}': ${JSON.stringify(v)},`).join('\n')}\n};\n`);
+console.log(`${Object.keys(PLACES).length} places, ${Object.values(PLACES).reduce((a, p) => a + p.to.length + (p.do?.length || 0), 0)} choices, ${Object.keys(out).length} routes, longest ${long.toFixed(1)} m`);

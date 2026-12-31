@@ -1,4 +1,4 @@
-// All sound is synthesised, except the recorded phone message.
+// All sound is synthesised.
 import { ray } from './main.js';
 let ac, out, wet, noise, mus, L; const S = { on: false };
 export const snd = {

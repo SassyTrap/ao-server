@@ -136,6 +136,7 @@ export function createMonster(model, { inverted = false } = {}) {
     }
     const straight = V(-0.86, 0.03 + n.tailLift * 0.5, -0.5).applyQuaternion(world.hips);
     straight.y = 0.12 + n.tailLift * 0.6;
+    straight.lerp(V(0.22, -0.9, 0.35), n.tailLie);
     for (let i = 1; i <= 5; i++) {
       const name = `tail${i}`, parent = i > 1 ? `tail${i - 1}` : 'hips';
       const wag = Math.sin(clock * 3.2 - i * 0.75) * 0.075;

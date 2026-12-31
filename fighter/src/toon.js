@@ -20,12 +20,3 @@ export function outlineMaterial(width) {
   }
   return outlines.get(width);
 }
-
-export function mesh(geometry, material, outline = 0) {
-  const m = new THREE.Mesh(geometry, material);
-  m.castShadow = true;
-  if (outline) m.add(new THREE.Mesh(geometry, outlineMaterial(outline)));
-  return m;
-}
-
-export const ball = (x, y = x, z = x, detail = 24) => new THREE.SphereGeometry(1, detail, Math.ceil(detail * 0.7)).scale(x, y, z);

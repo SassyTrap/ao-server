@@ -13,7 +13,8 @@ const BASE = {
   rx: 0.05, ry: 0.05, rz: 0.25, rStretch: 1, rFist: 1,    // rear hand
   lfx: 0.15, lfy: 0, lfz: -0.12, lfr: 0,  // lead foot, with pitch
   rfx: -0.16, rfy: 0, rfz: 0.14, rfr: 0,  // rear foot
-  tailLift: 0, tailOut: 0, spin: 0, roll: 0, rise: 0,
+  tailLift: 0, tailOut: 0, tailLie: 0, // tailLie: flat along the ground when he is on his back
+  spin: 0, roll: 0, rise: 0,
 };
 export const pose = (p = {}) => ({ ...BASE, ...p });
 
@@ -114,7 +115,7 @@ export function poseFor(f, time, stride) {
     case 'ko': {
       const t = EASE.out(clamp(f.frame / 26, 0, 1)), hop = Math.sin(clamp(f.frame / 26, 0, 1) * Math.PI);
       return pose({ roll: 1.42 * t, rise: hop * 0.16 - 0.07 * t, lean: -0.08, bend: -0.1, headTilt: -0.15, headYaw: 0.75, hipYaw: 0.6, chestYaw: 0.5,
-        lx: 0.12, ly: 0.2, lz: -0.2, rx: -0.12, ry: 0.16, rz: 0.27, lfx: 0.13, rfx: -0.08, lfr: 0.4, rfr: 0.2, ears: 0.7, tailLift: 0.35 * t, tailOut: 0.3 });
+        lx: 0.12, ly: 0.2, lz: -0.2, rx: -0.12, ry: 0.16, rz: 0.27, lfx: 0.13, rfx: -0.08, lfr: 0.4, rfr: 0.2, ears: 0.7, tailLie: t, tailOut: t });
     }
     default:
       return pose({ hipY: HIP - 0.01 + bob * 0.008, bend: 0.06 - bob * 0.02, ears: bob * 0.07, headTilt: bob * 0.02,

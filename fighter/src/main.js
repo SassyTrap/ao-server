@@ -17,10 +17,9 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xf0976b, 14, 60);
 const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 100);
 
-const stage = createStage(scene);
 const effects = createEffects(scene);
 const NAMES = ['Bruzzle', 'Grumbit'];
-let looks;
+let looks, stage;
 
 let fighters, seconds, phase, phaseTime, round = 1, wins = [0, 0];
 let paused = false, viewX = 0, clock = 0, freeze = 0, shake = 0, combo = 0, callText = '';
@@ -33,7 +32,7 @@ function announce(text) {
   el.classList.remove('off', 'pop');
   if (!text) { el.classList.add('off'); return; }
   el.firstElementChild.textContent = text;
-  el.lastElementChild.textContent = paused ? 'P to resume, R to restart' : '';
+  el.lastElementChild.textContent = paused ? 'P to resume, R to restart. Town map by 00amza (sketchfab.com/00amza), CC-BY-4.0, modified.' : '';
   void el.offsetWidth; // restart the pop animation
   el.classList.add('pop');
 }
@@ -120,7 +119,7 @@ function frameCamera(dt) {
   camera.lookAt(viewX, 1.5 + lift + tall * 0.75, 0);
   if (!calm && shake > 0.004) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; }
   scene.fog.near = dist + 5;
-  scene.fog.far = dist + 50;
+  scene.fog.far = dist + 130;
 }
 
 function resize() {
@@ -150,18 +149,19 @@ function loop(time) {
 
 resize();
 try {
-  const model = await loadModel();
+  const [model, town] = await Promise.all([loadModel(), createStage(scene)]);
+  stage = town;
   looks = [createMonster(model), createMonster(model, { inverted: true })];
   scene.add(...looks.map((m) => m.object));
   startMatch();
   requestAnimationFrame((t) => { last = t; loop(t); });
 } catch (error) {
   console.error(error);
-  $('call').firstElementChild.textContent = 'Could not load the fighters. Reload to try again.';
+  $('call').firstElementChild.textContent = 'Could not load the game. Reload to try again.';
   $('call').style.fontSize = '32px';
 }
 
 // Handy in the console while tuning.
 window.brawl = { get fighters() { return fighters; }, get phase() { return phase; }, get looks() { return looks; }, get combo() { return combo; },
   // Runs n frames by hand while paused: brawl.advance(5)
-  advance(n) { while (n--) tick(); frameCamera(FRAME); renderer.render(scene, camera); } };
+  advance(n) { while (n--) { tick(); frameCamera(FRAME); } renderer.render(scene, camera); } };

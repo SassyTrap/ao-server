@@ -25,6 +25,12 @@ Touch buttons appear on phones, and a gamepad stick or d-pad works too (A/X ligh
 - `src/input.js`, `src/main.js`: controls, round flow, camera
 
 `assets/` is generated. `tools/rig.py` adds the skeleton and skin weights to the original static model, and
-`tools/hud.py` assembles the HUD artwork. Run them again only if the source art changes.
+`tools/hud.py` assembles the HUD artwork, and `tools/town.py` cuts the stage out of the town map. Run them again only if the source art changes.
 
 Tests: `node --test test/movement.test.mjs`
+
+## Credits
+
+Stage adapted from [Town Arena TDM Shooting Map](https://sketchfab.com/3d-models/town-arena-tdm-shooting-map-0bff6d8e0c244642bd254ba967ccbe2d)
+by [00amza](https://sketchfab.com/00amza), licensed [CC-BY-4.0](http://creativecommons.org/licenses/by/4.0/).
+Changes: cropped to one street, merged by texture, relit, and a truncated texture recovered.

@@ -2,10 +2,12 @@ import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+const shared = { bundle: true, minify: true, format: 'iife', target: ['chrome100', 'firefox101', 'safari16.4'], legalComments: 'inline', loader: { '.glb': 'binary' } };
+
 await build({
+  ...shared,
   entryPoints: ['src/main.js'],
   outfile: 'tiny-town.user.js',
-  bundle: true, minify: true, format: 'iife', target: ['chrome100', 'firefox101', 'safari16.4'], legalComments: 'inline',
   banner: { js: `// ==UserScript==
 // @name         Tiny Town
 // @namespace    tiny-town
@@ -19,3 +21,6 @@ await build({
 // @connect      raw.githubusercontent.com
 // ==/UserScript==` },
 });
+
+// The standalone page: page/index.html + page/town.js + page/models/
+await build({ ...shared, entryPoints: ['src/page.js'], outfile: 'page/town.js' });

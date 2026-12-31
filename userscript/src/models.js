@@ -43,7 +43,16 @@ function gmDownload(url, onProgress) {
   });
 }
 
+// The standalone page can't reach GitHub, so it ships its own copies of some models.
+let localUrl = null;
+export function useLocalModels(urlFor) { localUrl = urlFor; }
+
 async function download(name, onProgress) {
+  if (localUrl) {
+    const res = await fetch(localUrl(name));
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.arrayBuffer();
+  }
   const url = BASE + encodeURIComponent(`${name}.glb`);
   let cache = null;
   try {
@@ -84,7 +93,10 @@ function keepClips(glb, wanted) {
 }
 
 export async function loadCharacter(name, clips, onProgress) {
-  const glb = keepClips(await download(name, onProgress), clips);
+  return parseModel(keepClips(await download(name, onProgress), clips));
+}
+
+export async function parseModel(glb) {
   const loader = new GLTFLoader().register((p) => new InlineTextures(p));
   const gltf = await loader.parseAsync(glb, '');
   return { root: gltf.scene, clips: gltf.animations };

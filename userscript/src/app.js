@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { World, TIMES, HALF } from './world.js';
 import { Person, disposeBubbles } from './people.js';
+import { Acro } from './acro.js';
 import { el, sheet, CSS } from './ui.js';
-import ROSTER from './roster.json';
+import DOWNLOADABLE from './roster.json';
 
-const DEFAULT_CAST = ['Shiroko', 'Hoshino', 'Serika', 'Yuuka'];
+const BUILT_IN = { Acro };
+const DEFAULT_CAST = ['Acro', 'Shiroko', 'Hoshino', 'Serika', 'Yuuka'];
 const MAX_CAST = 6;
 const PHOTO_SIZE = 1280; // long side, in pixels
 const FRAME = 1 / 30; // 30 fps keeps phones cool
@@ -18,11 +20,17 @@ const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const plural = (n) => `${n} photo${n === 1 ? '' : 's'}`;
 
 export class App {
-  constructor(onClose) {
-    this.onClose = onClose;
+  // `page` is set by the standalone page: { roster, saveFile }. It can't share or
+  // download photos the normal way, and there is nothing underneath to close to.
+  constructor(onClose, page = null) {
+    this.onClose = onClose; this.page = page;
+    this.roster = [...Object.keys(BUILT_IN), ...(page?.roster || DOWNLOADABLE)];
     this.people = []; this.photos = []; this.loading = new Map(); this.failed = new Set();
-    const saved = remember.get('cast', DEFAULT_CAST);
-    this.cast = (Array.isArray(saved) ? saved : DEFAULT_CAST).filter((n) => ROSTER.includes(n)).slice(0, MAX_CAST);
+    let saved = remember.get('cast', DEFAULT_CAST);
+    // Introduce Acro once to towns saved before he moved in.
+    if (Array.isArray(saved) && !remember.get('metAcro', false) && !saved.includes('Acro')) saved = ['Acro', ...saved];
+    remember.set('metAcro', true);
+    this.cast = (Array.isArray(saved) ? saved : DEFAULT_CAST).filter((n) => this.roster.includes(n)).slice(0, MAX_CAST);
     this.time = TIMES[remember.get('time', 'Day')] ? remember.get('time', 'Day') : 'Day';
     this.host = el('div');
     this.root = this.host.attachShadow({ mode: 'open' });
@@ -82,6 +90,7 @@ export class App {
     this.app = el('div', { class: 'app' }, this.canvas, this.crop,
       el('div', { class: 'top' }, this.status, this.closeButton = el('button', { onclick: () => this.close() }, 'Close')),
       this.bar, this.photoBar, this.peoplePanel, this.albumPanel);
+    if (this.page) { this.closeButton.remove(); this.shareButton.remove(); this.saveButton.className = 'main grow'; }
     this.root.append(this.app);
   }
 
@@ -257,8 +266,8 @@ export class App {
 
   drawPeople() {
     const query = this.search.value.trim().toLowerCase();
-    this.peopleNote.textContent = `${this.cast.length} of ${MAX_CAST}. Each new person is a one-time download of about 5 MB.`;
-    const names = ROSTER.filter((n) => n.toLowerCase().includes(query)).sort((a, b) => this.cast.includes(b) - this.cast.includes(a));
+    this.peopleNote.textContent = `${this.cast.length} of ${MAX_CAST}. ${this.page ? 'The userscript version has over 200 more.' : 'Each new person is a one-time download of about 5 MB.'}`;
+    const names = this.roster.filter((n) => n.toLowerCase().includes(query)).sort((a, b) => this.cast.includes(b) - this.cast.includes(a));
     this.peopleList.replaceChildren(...names.map((n) => {
       const on = this.cast.includes(n);
       return el('button', { 'aria-pressed': String(on), disabled: !on && this.cast.length >= MAX_CAST, onclick: () => this.toggle(n) }, this.failed.has(n) ? `${n} (failed, tap to retry)` : n);
@@ -291,7 +300,7 @@ export class App {
       if (!name || this.closed) break;
       this.loading.set(name, 0);
       try {
-        const person = await Person.load(name, this.world, (f) => this.loading.set(name, f));
+        const person = await (BUILT_IN[name] || Person).load(name, this.world, (f) => this.loading.set(name, f));
         if (this.closed || !this.cast.includes(name)) person.dispose();
         else {
           person.setTint(TIMES[this.time].face);
@@ -369,6 +378,7 @@ export class App {
     reader.readAsDataURL(blob);
     this.photos.push(photo);
     this.albumButton.textContent = `Album (${this.photos.length})`;
+    if (!this.albumPanel.hidden) this.drawAlbum();
   }
 
   async snap(rect = { x: 0, y: 0, w: this.w, h: this.h }) {
@@ -402,7 +412,7 @@ export class App {
 
   drawAlbum() {
     const picked = this.photos.filter((p) => p.picked).length;
-    this.albumNote.textContent = this.photos.length ? `${picked} of ${this.photos.length} selected. Photos are lost when you close the town, so save or send them first.` : 'No photos yet. Use Take photos to make some.';
+    this.albumNote.textContent = this.photos.length ? `${picked} of ${this.photos.length} selected. Photos are lost when you close the town, so save ${this.page ? '' : 'or send '}them first.` : 'No photos yet. Use Take photos to make some.';
     this.albumList.replaceChildren(...this.photos.map((p, i) => el('figure', {},
       el('button', { 'aria-pressed': String(p.picked), 'aria-label': `Photo ${i + 1}`, onclick: () => { p.picked = !p.picked; this.drawAlbum(); } }, p.thumb))));
     this.shareButton.disabled = this.saveButton.disabled = this.deleteButton.disabled = !picked;
@@ -418,6 +428,10 @@ export class App {
 
   async save() {
     for (const p of this.picked()) {
+      if (this.page) {
+        try { await this.page.saveFile(p.name, p.blob); } catch (e) { this.say(`Not saved (${e.message || 'declined'}).`, 6000); return; }
+        continue;
+      }
       const url = URL.createObjectURL(p.blob);
       const a = el('a', { href: url, download: p.name });
       this.root.append(a); a.click(); a.remove();

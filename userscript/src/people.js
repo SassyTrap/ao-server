@@ -108,12 +108,17 @@ export class Person {
     return new Person(name, world, await loadCharacter(name, CLIPS, onProgress));
   }
 
-  constructor(name, world, { root, clips }) {
-    this.name = name; this.world = world;
+  constructor(name, world, loaded) {
+    this.name = name; this.world = world; this.grid = world.blocked;
     this.group = new THREE.Group();
+    this.flat = []; this.swaps = [];
+    this.rig(loaded);
+    this.finish();
+  }
+
+  rig({ root, clips }) {
     this.model = root;
     this.group.add(root);
-    this.flat = []; this.swaps = [];
     this.dress();
 
     const bone = (n) => root.getObjectByName(`Bip001_${n}`);
@@ -131,7 +136,10 @@ export class Person {
     root.updateMatrixWorld(true);
     this.hip = this.bones.pelvis.getWorldPosition(v1).y;
     this.height = this.bones.head.getWorldPosition(v1).y + 0.5;
+  }
 
+  finish() {
+    const { world } = this;
     this.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
     this.bubble.scale.setScalar(0.34); this.bubble.visible = false;
     this.group.add(this.bubble);
@@ -141,7 +149,7 @@ export class Person {
     this.shadow.rotation.x = -Math.PI / 2;
     this.group.add(this.shadow);
 
-    const p = world.randomPoint();
+    const p = world.randomPoint(this.grid);
     this.group.position.set(p.x, 0, p.z);
     this.group.rotation.y = Math.random() * 6.28;
     this.sit = 0; this.arm = 0; this.pose = null; this.prop = null; this.props = {};
@@ -202,23 +210,25 @@ export class Person {
 
   walk(to, then, status) {
     // If they're getting up, the walk begins from beside the seat.
-    this.route = this.world.path(this.standAt || this.group.position, to);
+    this.route = this.world.path(this.standAt || this.group.position, to, this.grid);
     if (!this.route) { this.rest(1); return false; }
     this.state = 'walk'; this.then = then; this.status = status; this.stuck = 0;
     this.play('walk');
     return true;
   }
 
+  canUse(spot) { return !spot.user && !spot.wheels; }
+
   decide(everyone) {
     const others = everyone.filter((p) => p !== this && !p.partner && !p.ordered && !p.standAt && (p.state === 'rest' || (p.state === 'walk' && !p.spot)));
     if (others.length && Math.random() < 0.4) return this.meet(pick(others));
-    const free = this.world.spots.filter((s) => !s.user && s.kind !== this.lastKind);
+    const free = this.world.spots.filter((s) => this.canUse(s) && s.kind !== this.lastKind);
     if (free.length && Math.random() < 0.85) {
       // Choose the kind first, so ten benches don't outvote one cat.
       const kind = pick([...new Set(free.map((s) => s.kind))]);
       return this.use(pick(free.filter((s) => s.kind === kind)));
     }
-    return this.walk(this.world.randomPoint(), () => this.rest(2 + Math.random() * 3), 'out for a stroll');
+    return this.walk(this.world.randomPoint(this.grid), () => this.rest(2 + Math.random() * 3), 'out for a stroll');
   }
 
   use(spot) {
@@ -243,9 +253,10 @@ export class Person {
     other.state = 'wait'; other.left = 25; other.status = `waiting for ${this.name}`; other.play('idle');
     const o = other.group.position, me = this.group.position;
     // Stop a chatting distance short, on an open bit of ground.
+    const gap = 0.72 + this.extra + other.extra;
     let best = null;
     for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2, p = { x: o.x + Math.sin(a) * 0.72, z: o.z + Math.cos(a) * 0.72 };
+      const a = (i / 12) * Math.PI * 2, p = { x: o.x + Math.sin(a) * gap, z: o.z + Math.cos(a) * gap };
       if (!this.world.clear(o.x, o.z, p.x, p.z)) continue;
       const d = Math.hypot(p.x - me.x, p.z - me.z);
       if (!best || d < best.d) best = { ...p, d };
@@ -265,7 +276,7 @@ export class Person {
   // Player orders
   poke() { this.play('reaction'); this.say(pick(['❗', '😊', '💢', '👋', '❤️'])); if (this.state === 'walk') this.pausedWalk = true; }
   order(point) {
-    const spot = this.world.spots.filter((s) => !s.user)
+    const spot = this.world.spots.filter((s) => this.canUse(s))
       .map((s) => ({ s, d: Math.min(Math.hypot(s.x - point.x, s.z - point.z), s.seat ? Math.hypot(s.seat.x - point.x, s.seat.z - point.z) : 9) }))
       .sort((a, b) => a.d - b.d)[0];
     if (spot && spot.d < 0.55) this.use(spot.s);
@@ -282,6 +293,8 @@ export class Person {
     this.prop.visible = true;
     this.group.add(this.prop);
   }
+
+  pace() { return 1; }
 
   // --- Per frame ------------------------------------------------------------
 
@@ -304,16 +317,20 @@ export class Person {
     }
     this.model.position.y = this.sit > 0.001 ? this.sit * (this.seatHeight + 0.05 - this.hip) : 0;
 
-    this.mixer.update(dt);
-    this.group.updateMatrixWorld(true);
-    this.bend();
-    // Mouths and faces are switched by a morph target: 1 means put away.
-    for (const m of this.swaps) m.visible = m.morphTargetInfluences[0] < 0.5;
+    this.animate(dt);
 
     this.bubbleLeft -= dt;
     this.bubble.visible = this.bubbleLeft > 0 && !this.quiet;
     this.bubble.position.y = this.height + this.model.position.y + Math.sin(this.bubbleLeft * 3) * 0.015;
     this.shadow.position.y = pos.x < -2 && pos.z < -2.4 ? 0.045 : 0.032;
+  }
+
+  animate(dt) {
+    this.mixer.update(dt);
+    this.group.updateMatrixWorld(true);
+    this.bend();
+    // Mouths and faces are switched by a morph target: 1 means put away.
+    for (const m of this.swaps) m.visible = m.morphTargetInfluences[0] < 0.5;
   }
 
   // The models have no sitting or eating animations, so those are posed here,
@@ -386,11 +403,12 @@ export class Person {
       const ax = pos.x - p.group.position.x, az = pos.z - p.group.position.z, gap = Math.hypot(ax, az);
       if (gap < 0.5 && gap > 0.001 && d > 0.3) { const f = ((0.5 - gap) / 0.5) * 1.6; mx += ((ax - az * 0.8) / gap) * f; mz += ((az + ax * 0.8) / gap) * f; }
     }
-    const len = Math.hypot(mx, mz) || 1, move = Math.min(d, SPEED * dt);
+    const heading = turn(this.group.rotation.y, Math.atan2(mx, mz));
+    const len = Math.hypot(mx, mz) || 1, move = Math.min(d, SPEED * dt * this.pace(heading));
     const nx = pos.x + (mx / len) * move, nz = pos.z + (mz / len) * move;
-    if (!this.world.blocked[this.world.cell(nx, nz)] || this.world.blocked[this.world.cell(pos.x, pos.z)]) { pos.x = nx; pos.z = nz; }
+    if (!this.grid[this.world.cell(nx, nz)] || this.grid[this.world.cell(pos.x, pos.z)]) { pos.x = nx; pos.z = nz; }
     else { pos.x += (dx / d) * move; pos.z += (dz / d) * move; }
-    this.group.rotation.y += turn(this.group.rotation.y, Math.atan2(mx, mz)) * Math.min(1, dt * 9);
+    this.group.rotation.y += heading * Math.min(1, dt * this.turning);
     // Give up rather than jostle forever
     this.stuck += dt;
     if (this.stuck > 60) { this.ordered = false; this.rest(1); }
@@ -398,7 +416,7 @@ export class Person {
 
   dispose() {
     this.leave();
-    this.mixer.stopAllAction(); this.mixer.uncacheRoot(this.model);
+    this.mixer?.stopAllAction(); this.mixer?.uncacheRoot(this.model);
     this.group.removeFromParent();
     this.group.traverse((o) => {
       o.skeleton?.dispose();
@@ -410,3 +428,5 @@ export class Person {
     this.bubble.material.dispose();
   }
 }
+Person.prototype.extra = 0; // extra room to leave when chatting
+Person.prototype.turning = 9;

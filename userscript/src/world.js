@@ -142,6 +142,8 @@ export class World {
       const [sx, sz] = at(r, 0.0), [ax, az] = at(r, 0.52);
       this.spot('bench', ax, az, face, { seat: { x: sx, z: sz, h: 0.21 } });
     }
+    const [wx, wz] = at(1.0, 0.1);
+    this.spot('bench', wx, wz, face, { wheels: true }); // room to park beside it
   }
 
   tree(b, x, z, s) {
@@ -221,6 +223,7 @@ export class World {
         this.spot('cafe', cx, z + 0.5, side * -Math.PI / 2, { seat: { x: cx, z, h: 0.24 } });
       }
     }
+    this.spot('cafe', -5.7, -2.75, Math.PI, { wheels: true }); this.spot('cafe', -3.3, -3.35, Math.PI, { wheels: true });
     b.box('#e2725b', 0.32, 0.26, 0.32, -2.25, 0.03, -6.05); b.ball('#4d9a58', 0.28, -2.25, 0.5, -6.05);
     this.solid(-2.25, -6.05, 0.4, 0.4, 0.6);
     this.pool(-4.5, -4.2, 5);
@@ -280,6 +283,7 @@ export class World {
     for (const sx of [-0.65, 0, 0.65]) {
       b.cyl('#ffffff', 0.09, 0.07, x + sx, 0.5, z + 0.14, 10, 0.12);
       b.cyl('#e8b04b', 0.105, 0.012, x + sx, 0.56, z + 0.14, 10);
+      if (sx > 0) { this.spot('ramen', x + sx + 0.1, z + 0.72, Math.PI, { wheels: true }); continue; } // no stool here, so a wheelchair fits
       b.cyl('#6b3f2a', 0.04, 0.24, x + sx, 0, z + 0.56, 6);
       b.cyl('#c8443a', 0.15, 0.05, x + sx, 0.24, z + 0.56, 10);
       this.solid(x + sx, z + 0.56, 0.28, 0.28, 0.2);
@@ -323,14 +327,18 @@ export class World {
   // --- Walking -----------------------------------------------------------
 
   buildGrid() {
+    this.blocked = this.gridFor(0.17); // people on foot
+    this.wide = this.gridFor(0.31); // wheelchairs
+  }
+  gridFor(pad) {
     this.cols = Math.round((HALF.x * 2) / CELL); this.rows = Math.round((HALF.z * 2) / CELL);
-    this.blocked = new Uint8Array(this.cols * this.rows);
-    const pad = 0.17;
+    const grid = new Uint8Array(this.cols * this.rows);
     for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) {
       const [x, z] = this.centre(c, r);
       const edge = Math.abs(x) > HALF.x - 0.4 || Math.abs(z) > HALF.z - 0.4;
-      if (edge || this.solids.some((s) => Math.abs(x - s.x) < s.w / 2 + pad && Math.abs(z - s.z) < s.d / 2 + pad)) this.blocked[r * this.cols + c] = 1;
+      if (edge || this.solids.some((s) => Math.abs(x - s.x) < s.w / 2 + pad && Math.abs(z - s.z) < s.d / 2 + pad)) grid[r * this.cols + c] = 1;
     }
+    return grid;
   }
   centre(c, r) { return [(c + 0.5) * CELL - HALF.x, (r + 0.5) * CELL - HALF.z]; }
   cell(x, z) {
@@ -338,34 +346,34 @@ export class World {
     const r = THREE.MathUtils.clamp(Math.floor((z + HALF.z) / CELL), 0, this.rows - 1);
     return r * this.cols + c;
   }
-  nearestOpen(x, z) {
+  nearestOpen(x, z, grid = this.blocked) {
     let best = -1, bestD = Infinity;
     const start = this.cell(x, z);
-    if (!this.blocked[start]) return start;
-    for (let i = 0; i < this.blocked.length; i++) {
-      if (this.blocked[i]) continue;
+    if (!grid[start]) return start;
+    for (let i = 0; i < grid.length; i++) {
+      if (grid[i]) continue;
       const [cx, cz] = this.centre(i % this.cols, Math.floor(i / this.cols));
       const d = (cx - x) ** 2 + (cz - z) ** 2;
       if (d < bestD) { bestD = d; best = i; }
     }
     return best;
   }
-  clear(x0, z0, x1, z1) {
+  clear(x0, z0, x1, z1, grid = this.blocked) {
     const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / (CELL / 3));
-    for (let i = 0; i <= n; i++) if (this.blocked[this.cell(x0 + ((x1 - x0) * i) / n || x0, z0 + ((z1 - z0) * i) / n || z0)]) return false;
+    for (let i = 0; i <= n; i++) if (grid[this.cell(x0 + ((x1 - x0) * i) / n || x0, z0 + ((z1 - z0) * i) / n || z0)]) return false;
     return true;
   }
-  randomPoint() {
+  randomPoint(grid = this.blocked) {
     for (;;) {
       const x = (Math.random() * 2 - 1) * (HALF.x - 1), z = (Math.random() * 2 - 1) * (HALF.z - 1);
-      if (!this.blocked[this.cell(x, z)]) return { x, z };
+      if (!grid[this.cell(x, z)]) return { x, z };
     }
   }
 
   // A* over a small grid, then corners are smoothed out. Returns null if unreachable.
-  path(from, to) {
-    const start = this.nearestOpen(from.x, from.z), goal = this.nearestOpen(to.x, to.z);
-    const cols = this.cols, size = this.blocked.length;
+  path(from, to, grid = this.blocked) {
+    const start = this.nearestOpen(from.x, from.z, grid), goal = this.nearestOpen(to.x, to.z, grid);
+    const cols = this.cols, size = grid.length;
     const cost = new Float32Array(size).fill(Infinity), prev = new Int32Array(size).fill(-1), done = new Uint8Array(size);
     const gc = goal % cols, gr = Math.floor(goal / cols);
     const guess = (i) => Math.hypot((i % cols) - gc, Math.floor(i / cols) - gr);
@@ -381,8 +389,8 @@ export class World {
       done[cur] = 1;
       for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
         const next = cur + dc + dr * cols; // the border is always blocked, so this can't wrap
-        if (this.blocked[next] || done[next]) continue;
-        if (dc && dr && (this.blocked[cur + dc] || this.blocked[cur + dr * cols])) continue;
+        if (grid[next] || done[next]) continue;
+        if (dc && dr && (grid[cur + dc] || grid[cur + dr * cols])) continue;
         const total = cost[cur] + (dc && dr ? 1.414 : 1);
         if (total < cost[next]) { cost[next] = total; prev[next] = cur; open.push(next); }
       }
@@ -391,14 +399,16 @@ export class World {
     const cells = [];
     for (let i = goal; i >= 0; i = prev[i]) cells.unshift(i);
     const points = cells.map((i) => { const [x, z] = this.centre(i % cols, Math.floor(i / cols)); return { x, z }; });
-    if (!this.blocked[this.cell(to.x, to.z)]) points[points.length - 1] = { x: to.x, z: to.z };
+    if (!grid[this.cell(to.x, to.z)]) points[points.length - 1] = { x: to.x, z: to.z };
     const out = [];
     let here = { x: from.x, z: from.z }, i = 0;
     while (i < points.length) {
       let far = i;
-      for (let j = points.length - 1; j > i; j--) if (this.clear(here.x, here.z, points[j].x, points[j].z)) { far = j; break; }
+      for (let j = points.length - 1; j > i; j--) if (this.clear(here.x, here.z, points[j].x, points[j].z, grid)) { far = j; break; }
       out.push(points[far]); here = points[far]; i = far + 1;
     }
+    // The last bit up to a counter or table can be tighter than the route there.
+    if (grid !== this.blocked && grid[this.cell(to.x, to.z)] && !this.blocked[this.cell(to.x, to.z)]) out.push({ x: to.x, z: to.z });
     return out;
   }
 

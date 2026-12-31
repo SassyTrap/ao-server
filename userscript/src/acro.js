@@ -3,7 +3,7 @@ import { Person } from './people.js';
 import { parseModel } from './models.js';
 import model from '../assets/acro.glb';
 
-const SIZE = 0.92, RADIUS = 0.207 * SIZE, TRACK = 0.23 * SIZE;
+const SIZE = 1, RADIUS = 0.207 * SIZE, TRACK = 0.23 * SIZE;
 
 // Acro uses a wheelchair and has no walk animation, so all his movement is made here:
 // wheels that turn with the ground, and a head and torso that look about and lean.
@@ -15,15 +15,16 @@ export class Acro extends Person {
   rig({ root }) {
     this.model = root;
     root.scale.setScalar(SIZE);
-    this.group.add(root);
+    this.body.add(root);
     this.grid = this.world.wide;
     const swaps = new Map();
     root.traverse((o) => {
       if (!o.isMesh) return;
       o.frustumCulled = false;
       if (!swaps.has(o.material)) {
-        const m = new THREE.MeshBasicMaterial({ map: o.material.map }); // light is painted into his texture
-        swaps.set(o.material, m); this.flat.push(m); o.material.dispose();
+        // Like everyone else: a flat face, and one light for the rest
+        const face = o.material.name === 'face', m = face ? new THREE.MeshBasicMaterial({ map: o.material.map }) : new THREE.MeshLambertMaterial({ map: o.material.map });
+        swaps.set(o.material, m); if (face) this.flat.push(m); o.material.dispose();
       }
       o.material = swaps.get(o.material);
     });
@@ -31,11 +32,12 @@ export class Acro extends Person {
     this.head = get('head'); this.torso = get('torso');
     this.wheels = [get('wheelL'), get('wheelR')];
     this.actions = { idle: 'idle', walk: 'walk', reaction: 'reaction' };
-    this.current = 'idle'; this.hip = 0; this.height = 1.18;
+    this.current = 'idle'; this.hip = 0; this.height = 1.27;
     this.look = 0; this.lookGoal = 0; this.lookLeft = 1; this.lean = 0; this.cheer = 0;
   }
 
   canUse(spot) { return !spot.user && !spot.seat; }
+  hurry() {}
   play(name) { this.current = name; if (name === 'reaction') this.cheer = 1.5; }
   // Turn first, then roll: a wheelchair can't slide sideways.
   pace(heading) { return Math.max(0, Math.cos(heading)) ** 2 * 0.95 + 0.05; }
@@ -50,7 +52,7 @@ export class Acro extends Person {
     }
     this.was = { x, z, ry };
 
-    const t = this.clock || 0, moving = this.state === 'walk';
+    const t = this.clock || 0, moving = this.state === 'walk' || this.current === 'walk';
     this.lookLeft -= dt;
     if (this.lookLeft < 0) {
       const range = moving ? 0.2 : this.state === 'chat' || this.pose ? 0.12 : 0.6;
@@ -58,7 +60,8 @@ export class Acro extends Person {
     }
     this.look = THREE.MathUtils.damp(this.look, this.lookGoal, 4, dt);
     this.lean = THREE.MathUtils.damp(this.lean, moving ? 0.07 : this.pose === 'pet' ? 0.13 : 0, 5, dt);
-    let nod = this.pose && this.lastPose?.both ? 0.2 : 0, tilt = 0, hop = 0;
+    if (this.pose === 'cheer' || this.pose === 'wave') this.cheer = Math.max(this.cheer, 0.75); // no arms to raise, so he bounces
+    let nod = this.pose === 'droop' ? 0.35 : this.pose && this.lastPose?.both ? 0.2 : 0, tilt = 0, hop = 0;
     if (this.cheer > 0) {
       this.cheer -= dt;
       const k = Math.sin(Math.min(1, this.cheer / 1.5) * Math.PI);
@@ -72,8 +75,9 @@ export class Acro extends Person {
     this.group.updateMatrixWorld(true);
     if (this.prop) {
       const both = this.lastPose?.both;
-      this.prop.position.set(0, both ? 0.42 : 0.4, both ? 0.12 : 0.17);
-      if (this.pose === 'reach') this.prop.position.z = 0.24;
+      this.prop.position.set(0, both ? 0.45 : 0.43, both ? 0.13 : 0.18);
+      if (this.prop === this.props.mic) this.prop.position.set(0.03, 0.6, 0.18);
+      if (this.pose === 'reach') this.prop.position.z = 0.26;
       this.prop.rotation.x = both ? -0.8 : 0;
       this.prop.updateMatrixWorld(true);
     }

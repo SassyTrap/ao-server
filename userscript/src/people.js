@@ -27,6 +27,14 @@ const ACTIVITIES = {
   shop: { secs: [5, 10], options: [{ text: 'window shopping', icons: ['🛍️', '👀', '💸'] }] },
   fountain: { secs: [5, 10], options: [{ text: 'watching the fountain', icons: ['✨', '💧', '🎵'] }] },
   flowers: { secs: [7, 12], options: [{ text: 'watering the flowers', icons: ['🌷', '💧', '🌱'], pose: 'reach', prop: 'can' }] },
+  swing: { secs: [12, 22], options: [{ text: 'on the swings', icons: ['😆', '🎵', '☁️'], pose: 'ropes' }] },
+  sand: { secs: [7, 12], options: [{ text: 'building a sandcastle', icons: ['🏰', '🤔', '✨'], pose: 'pet' }] },
+  pond: { secs: [7, 13], options: [{ text: 'feeding the ducks', icons: ['🦆', '🍞', '❤️'], pose: 'reach' }] },
+  claw: { secs: [7, 13], options: [{ text: 'playing the claw machine', icons: ['🧸', '😤', '😭', '🎉'], pose: 'reach' }] },
+  bakery: { secs: [5, 9], options: [{ text: 'choosing some bread', icons: ['🥐', '🍞', '🤔'] }] },
+  terrace: { secs: [12, 22], options: [{ text: 'having lunch outside', icons: ['🍔', '☀️', '😋'], pose: 'sip' }, { text: 'having a drink in the shade', icons: ['🥤', '😌'], pose: 'sip', prop: 'cup' }] },
+  ice: { secs: [6, 10], options: [{ text: 'eating ice cream', icons: ['🍦', '😋', '🥶'], pose: 'sip', prop: 'cone' }] },
+  stage: { secs: [5, 9], options: [{ text: 'waiting for a show', icons: ['🎤', '🎸', '👀'] }] },
   cat: { secs: [6, 11], options: [{ text: 'saying hi to the cat', icons: ['🐱', '❤️', '🐟'], pose: 'pet' }] },
 };
 const TALK = ['💬', '😄', '❗', '🍜', '😮', '🎮', '💰', '🎵', '❓', '😂', '👍'];
@@ -37,6 +45,13 @@ const POSES = {
   hold: { both: true, upper: [0.35, -0.85, 0.4], fore: [-0.4, 0.25, 0.85] },
   sip: { both: false, upper: [0.45, -0.7, 0.55], fore: [-0.45, 0.6, 0.65], bob: 0.55 },
   reach: { both: false, upper: [0.2, -0.45, 0.85], fore: [0, 0.05, 1] },
+  cheer: { both: true, upper: [0.55, 0.8, 0.15], fore: [0.1, 1, 0.1], bob: 0.35 },
+  wave: { both: false, upper: [0.7, 0.45, 0.2], fore: [0.25, 1, 0.15], bob: 0.3 },
+  ropes: { both: true, upper: [0.45, 0.1, 0.5], fore: [-0.15, 1, 0.25] },
+  shock: { both: true, upper: [0.9, 0.25, 0.2], fore: [0.7, 0.7, 0.2], bob: 0.2 },
+  mic: { both: false, upper: [0.5, -0.5, 0.5], fore: [-0.55, 0.75, 0.45] },
+  push: { both: true, upper: [0.15, -0.2, 0.95], fore: [0, 0.1, 1] },
+  droop: { both: true, upper: [0.12, -1, 0.3], fore: [0, -1, 0.35] },
   pet: { both: false, upper: [0.15, -0.7, 0.7], fore: [0, -0.45, 0.9], bob: 0.25 },
 };
 
@@ -70,6 +85,16 @@ const PROPS = {
     return g;
   },
   cup: (m) => new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.028, 0.07, 10), m('#ffffff')),
+  cone: (m) => {
+    const g = new THREE.Group(), c = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.09, 9), m('#e0a95f')), top = new THREE.Mesh(new THREE.IcosahedronGeometry(0.042, 1), m('#ff9dbb'));
+    c.rotation.x = Math.PI; top.position.y = 0.06; g.add(c, top);
+    return g;
+  },
+  mic: (m) => {
+    const g = new THREE.Group(), top = new THREE.Mesh(new THREE.IcosahedronGeometry(0.034, 1), m('#c9cede'));
+    top.position.y = 0.06; g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.014, 0.1, 8), m('#2b2f42')), top);
+    return g;
+  },
   can: (m) => {
     const g = new THREE.Group();
     g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.1, 10), m('#4aa3a2')));
@@ -116,6 +141,9 @@ export class Person {
   constructor(name, world, loaded) {
     this.name = name; this.world = world; this.grid = world.blocked;
     this.group = new THREE.Group();
+    // Events tip, spin and throw people about by moving `body`; everything else moves `group`.
+    this.body = new THREE.Group(); this.group.add(this.body);
+    this.stunt = { y: 0, tilt: 0, roll: 0, spin: 0, stretch: 1 };
     this.flat = []; this.swaps = [];
     this.rig(loaded);
     this.finish();
@@ -123,7 +151,7 @@ export class Person {
 
   rig({ root, clips }) {
     this.model = root;
-    this.group.add(root);
+    this.body.add(root);
     this.dress();
 
     const bone = (n) => root.getObjectByName(`Bip001_${n}`);
@@ -207,7 +235,7 @@ export class Person {
 
   leave() {
     if (this.spot) { this.spot.user = null; this.spot = null; }
-    if (this.partner) { const p = this.partner; this.partner = null; p.partner = null; p.rest(1 + Math.random() * 2); }
+    if (this.partner) { const p = this.partner; this.partner = null; p.partner = null; if (p.state !== 'act') p.rest(1 + Math.random() * 2); }
     this.pose = null; this.setProp(null); this.activity = null; this.seat = null;
   }
 
@@ -225,7 +253,7 @@ export class Person {
   canUse(spot) { return !spot.user && !spot.wheels; }
 
   decide(everyone) {
-    const others = everyone.filter((p) => p !== this && !p.partner && !p.ordered && !p.standAt && (p.state === 'rest' || (p.state === 'walk' && !p.spot)));
+    const others = everyone.filter((p) => p !== this && !p.partner && !p.ordered && p.state !== 'act' && !p.standAt && Math.hypot(p.group.position.x - this.group.position.x, p.group.position.z - this.group.position.z) < 9 && (p.state === 'rest' || (p.state === 'walk' && !p.spot)));
     if (others.length && Math.random() < 0.4) return this.meet(pick(others));
     const free = this.world.spots.filter((s) => this.canUse(s) && s.kind !== this.lastKind);
     if (free.length && Math.random() < 0.85) {
@@ -249,7 +277,7 @@ export class Person {
       if (spot.seat) { this.seat = spot.seat; this.standAt = { x: spot.x, z: spot.z }; }
       this.pose = activity.pose || null;
       this.setProp(activity.prop);
-    }, `going to ${{ bench: 'sit down', sofa: 'the café sofa', cafe: 'the café', counter: 'the café', ramen: 'get ramen', vending: 'the vending machine', shop: 'the shop', fountain: 'the fountain', flowers: 'the flowers', cat: 'see the cat' }[spot.kind]}`);
+    }, `going to ${{ bench: 'sit down', sofa: 'the café sofa', cafe: 'the café', counter: 'the café', ramen: 'get ramen', vending: 'the vending machine', swing: 'the swings', sand: 'the sandpit', pond: 'the duck pond', claw: 'the game center', bakery: 'the bakery', terrace: 'the terrace', ice: 'get ice cream', stage: 'the stage', shop: 'the shop', fountain: 'the fountain', flowers: 'the flowers', cat: 'see the cat' }[spot.kind]}`);
   }
 
   meet(other) {
@@ -296,9 +324,20 @@ export class Person {
     this.props[name] ||= PROPS[name]((c) => new THREE.MeshLambertMaterial({ color: c }));
     this.prop = this.props[name];
     this.prop.visible = true;
-    this.group.add(this.prop);
+    this.body.add(this.prop);
   }
 
+  // --- Being in an event ----------------------------------------------------
+
+  act() { // from now on, only the event moves this person
+    this.leave();
+    this.state = 'act'; this.status = 'busy with something big'; this.standAt = null; this.ordered = false; this.pausedWalk = false; this.route = null;
+    this.sit = 0; this.faceTo = this.group.rotation.y; this.play('idle');
+  }
+  release() { this.hurry(1); Object.assign(this.stunt, { y: 0, tilt: 0, roll: 0, spin: 0, stretch: 1 }); this.bubbleLeft = 0; if (this.state === 'act') this.rest(1 + Math.random() * 2); }
+  hurry(k) { this.actions.walk.timeScale = (SPEED / STRIDE) * k; }
+
+  get top() { return this.height - 0.2; } // where a cat would sit
   pace() { return 1; }
 
   // --- Per frame ------------------------------------------------------------
@@ -312,22 +351,34 @@ export class Person {
     if (this.pose) this.lastPose = POSES[this.pose];
     const pos = this.group.position;
     if (this.seat) {
+      let { z } = this.seat, on = 0;
+      if (this.seat.swing !== undefined) {
+        const s = this.world.swings[this.seat.swing];
+        s.used = true; on = s.angle * this.sit; z += Math.sin(on) * 1.28;
+      }
+      this.sway = on;
       pos.x = THREE.MathUtils.damp(pos.x, this.seat.x, 6, dt);
-      pos.z = THREE.MathUtils.damp(pos.z, this.seat.z, 6, dt);
+      pos.z = THREE.MathUtils.damp(pos.z, z, this.seat.swing === undefined || this.sit < 0.9 ? 6 : 40, dt);
       this.seatHeight = this.seat.h;
     } else if (this.standAt) { // stepping away from the seat
       pos.x = THREE.MathUtils.damp(pos.x, this.standAt.x, 8, dt);
       pos.z = THREE.MathUtils.damp(pos.z, this.standAt.z, 8, dt);
       if (Math.hypot(pos.x - this.standAt.x, pos.z - this.standAt.z) < 0.04) this.standAt = null;
     }
+    if (!this.seat) this.sway = 0;
+    const st = this.stunt, lift = this.sway ? (1 - Math.cos(this.sway)) * 1.28 : 0;
+    this.body.position.y = st.y + lift;
+    this.body.rotation.set(st.tilt - this.sway, st.spin, st.roll, 'YXZ');
+    this.body.scale.set(2 - st.stretch, st.stretch, 2 - st.stretch);
     this.model.position.y = this.sit > 0.001 ? this.sit * (this.seatHeight + 0.05 - this.hip) : 0;
 
     this.animate(dt);
 
     this.bubbleLeft -= dt;
     this.bubble.visible = this.bubbleLeft > 0 && !this.quiet;
-    this.bubble.position.y = this.height + this.model.position.y + Math.sin(this.bubbleLeft * 3) * 0.015;
-    this.shadow.position.y = pos.x < -2 && pos.z < -2.4 ? 0.045 : 0.032;
+    this.bubble.position.y = this.height + this.model.position.y + this.body.position.y + Math.sin(this.bubbleLeft * 3) * 0.015;
+    this.shadow.position.y = pos.x < -2 && pos.x > -7 && pos.z < -2.4 ? 0.045 : 0.032;
+    this.shadow.material.opacity = 0.38 / (1 + this.body.position.y * 1.5);
   }
 
   animate(dt) {
@@ -341,7 +392,7 @@ export class Person {
   // The models have no sitting or eating animations, so those are posed here,
   // on top of whichever clip is playing.
   bend() {
-    const b = this.bones, facing = this.group.quaternion;
+    const b = this.bones, facing = this.body.getWorldQuaternion(new THREE.Quaternion());
     const dir = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(facing);
     if (this.sit > 0.01) {
       for (const [s, side] of [['L', 1], ['R', -1]]) {
@@ -360,7 +411,7 @@ export class Person {
     if (this.prop) {
       b.RHand.getWorldPosition(v1);
       if (this.lastPose.both) v1.lerp(b.LHand.getWorldPosition(v2), 0.5);
-      this.group.worldToLocal(v1);
+      this.body.worldToLocal(v1);
       this.prop.position.copy(v1).add(v2.set(0, 0.035, 0.045));
       this.prop.rotation.x = this.lastPose.both ? -0.5 : 0;
       this.prop.updateMatrixWorld(true);
@@ -371,9 +422,10 @@ export class Person {
     this.clock = (this.clock || Math.random() * 5) + dt;
     if (this.state === 'walk') return this.step(dt, everyone);
     this.left -= dt;
-    if (this.state === 'busy' || this.state === 'chat') {
+    if (this.state === 'busy' || this.state === 'chat' || this.state === 'act') {
       this.group.rotation.y += turn(this.group.rotation.y, this.faceTo) * Math.min(1, dt * 7);
     }
+    if (this.state === 'act') return undefined;
     if (this.state === 'busy') {
       this.nextBubble -= dt;
       if (this.nextBubble < 0) { this.say(pick(this.activity.icons)); this.nextBubble = 4 + Math.random() * 3; }

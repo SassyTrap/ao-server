@@ -19,7 +19,11 @@ script, for example `// @match https://example.com/*`.
 - Drag to look around, pinch to zoom, drag two fingers to move.
 - Tap someone to follow them. While following, tap a place or a piece of
   furniture to send them there, or tap the sky to stop.
-- **Take photos** pauses the town. Drag a box around any part of the view, take
+- Every so often something big happens to one or two people, such as a race, a
+  concert or a UFO, and the camera zooms in. Tap **Event** to start one yourself,
+  **Photo** to capture it, or **Skip** to leave. To stop them starting on their
+  own, use the switch at the bottom of **People**.
+- **Photo** pauses the town. Drag a box around any part of the view, take
   the whole view, or take a portrait of everyone.
 - **Album** sends photos through the phone's share menu, or saves them.
 
@@ -38,7 +42,8 @@ Any script on the page can listen for these events, including the site's own.
 ## Change it
 
 Edit `src/`, then run `npm install` and `npm run build`. The town layout is in
-`src/world.js`, behaviour in `src/people.js`, Acro in `src/acro.js`, and the
+`src/world.js`, the city around it in `src/city.js`, events in `src/events.js`,
+behaviour in `src/people.js`, Acro in `src/acro.js`, and the
 camera, photos and buttons in `src/app.js`.
 
 - **Objects:** list the KayKit models you want in `assets/objects.json`, then run

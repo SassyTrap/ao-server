@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { World, TIMES, HALF } from './world.js';
+import { World, TIMES, AREA } from './world.js';
+import { Effects } from './fx.js';
+import { Director } from './events.js';
 import { Person, disposeBubbles } from './people.js';
 import { Acro } from './acro.js';
 import { el, sheet, CSS } from './ui.js';
@@ -35,6 +37,9 @@ export class App {
     this.host = el('div');
     this.root = this.host.attachShadow({ mode: 'open' });
     this.root.adoptedStyleSheets = [sheet(CSS)];
+    this.autoEvents = remember.get('events', true) !== false;
+    this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.touched = performance.now();
     this.buildUi();
     try { this.buildScene(); } catch (e) { this.host.remove(); throw e; }
     document.documentElement.append(this.host);
@@ -59,7 +64,8 @@ export class App {
     this.bar = el('div', { class: 'bottom' },
       el('button', { onclick: () => this.show('people') }, 'People'),
       this.timeButton = el('button', { onclick: () => this.nextTime() }, this.time),
-      el('button', { class: 'main', onclick: () => this.startPhoto() }, 'Take photos'),
+      this.eventButton = el('button', { onclick: () => this.startEvent() }, 'Event'),
+      el('button', { class: 'main', onclick: () => this.startPhoto() }, 'Photo'),
       this.albumButton = el('button', { onclick: () => this.show('album') }, 'Album'));
 
     this.box = el('div', { class: 'box', hidden: true });
@@ -75,7 +81,8 @@ export class App {
     this.peopleNote = el('p');
     this.peoplePanel = el('div', { class: 'panel', hidden: true },
       el('div', { class: 'row' }, el('h2', { class: 'grow' }, 'Who lives here'), el('button', { onclick: () => this.show(null) }, 'Close')),
-      this.peopleNote, this.search, this.peopleList);
+      this.peopleNote, this.search, this.peopleList,
+      this.autoButton = el('button', { onclick: () => { this.autoEvents = !this.autoEvents; remember.set('events', this.autoEvents); this.drawPeople(); } }));
 
     this.albumList = el('div', { class: 'list' });
     this.albumNote = el('p');
@@ -87,8 +94,13 @@ export class App {
       this.albumNote, this.albumList,
       el('div', { class: 'row' }, this.shareButton, this.saveButton, this.deleteButton));
 
-    this.app = el('div', { class: 'app' }, this.canvas, this.crop,
-      el('div', { class: 'top' }, this.status, this.closeButton = el('button', { onclick: () => this.close() }, 'Close')),
+    // Shown while an event plays
+    this.cineTitle = el('div', { class: 'title' }); this.cineBig = el('div', { class: 'big' }); this.cineLine = el('p', { 'aria-live': 'polite' }); this.cineFade = el('div', { class: 'fade' });
+    this.cine = el('div', { class: 'cine', hidden: true }, this.cineBig, this.cineFade, this.cineTitle,
+      el('div', { class: 'band' }, this.cineLine, el('div', { class: 'row' },
+        this.cineSnap = el('button', { class: 'main', onclick: () => this.snapEvent() }, 'Photo'), el('button', { onclick: () => { this.director.stop(); this.eventWait = 90; } }, 'Skip'))));
+    this.app = el('div', { class: 'app' }, this.canvas, this.crop, this.cine,
+      this.topBar = el('div', { class: 'top' }, this.status, this.closeButton = el('button', { onclick: () => this.close() }, 'Close')),
       this.bar, this.photoBar, this.peoplePanel, this.albumPanel);
     if (this.page) { this.closeButton.remove(); this.shareButton.remove(); this.saveButton.className = 'main grow'; }
     this.root.append(this.app);
@@ -100,6 +112,51 @@ export class App {
     this.bar.hidden = panel !== null;
     if (panel === 'people') this.drawPeople();
     if (panel === 'album') this.drawAlbum();
+  }
+
+  // --- Events -------------------------------------------------------------
+
+  // What the Director may do to the screen
+  cinema() {
+    return {
+      open: (title, names) => {
+        this.cine.hidden = false; this.bar.hidden = this.topBar.hidden = true;
+        this.cineTitle.replaceChildren(el('b', {}, title), names); this.cineTitle.classList.remove('go'); void this.cineTitle.offsetWidth; this.cineTitle.classList.add('go');
+        this.cineLine.replaceChildren(); this.cineBig.textContent = '';
+      },
+      close: () => { this.cine.hidden = true; this.bar.hidden = this.topBar.hidden = false; this.eventWait = Math.max(this.eventWait, 35 + Math.random() * 20); },
+      caption: (name, text) => this.cineLine.replaceChildren(...(name ? [el('b', {}, name), ' '] : []), text),
+      big: (text) => { if (this.cineBig.textContent === text) return; this.cineBig.textContent = text; this.cineBig.classList.remove('go'); void this.cineBig.offsetWidth; this.cineBig.classList.add('go'); },
+      fade: (k) => { this.cineFade.style.opacity = k; },
+    };
+  }
+
+  startEvent(name) {
+    if (this.director.on) return;
+    if (!this.people.length) { this.say('Someone has to be here first. Add people in People.'); return; }
+    this.director.start(name);
+  }
+
+  // Events start by themselves when nobody has touched the screen for a bit.
+  maybeEvent(dt) {
+    if (!this.autoEvents || this.director.on || this.loading.size || !this.bar || this.bar.hidden) return;
+    this.eventWait -= dt;
+    if (this.eventWait <= 0 && performance.now() - this.touched > 8000) this.startEvent();
+  }
+
+  async snapEvent() {
+    this.cineSnap.disabled = true;
+    try { await this.shoot({ x: 0, y: 0, w: this.w, h: this.h }); this.cine.classList.remove('flash'); void this.cine.offsetWidth; this.cine.classList.add('flash');  } catch (e) { this.cineLine.textContent = `That photo failed (${e.message}).`; }
+    this.cineSnap.disabled = false;
+  }
+
+  dim(k) {
+    const t = TIMES[this.time], f = 1 - k;
+    this.hemi.intensity = t.hemi * (1 - k * 0.62); this.sun.intensity = t.power * f;
+    this.sky.material.color.setRGB(f * 0.95 + 0.05, f * 0.93 + 0.07, f * 0.82 + 0.18);
+    this.scene.fog.color.set(t.low).multiply(this.sky.material.color);
+    const face = new THREE.Color(t.face).multiplyScalar(1 - k * 0.3);
+    this.people.forEach((p) => p.setTint(face));
   }
 
   say(text, ms = 3500) { this.notice = text; this.noticeUntil = performance.now() + ms; this.drawStatus(); }
@@ -124,30 +181,34 @@ export class App {
   buildScene() {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(38, 1, 0.1, 120);
+    this.scene.fog = new THREE.Fog('#ffffff', 24, 66);
+    this.camera = new THREE.PerspectiveCamera(38, 1, 0.1, 160);
 
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(70, 20, 12), new THREE.MeshBasicMaterial({ side: THREE.BackSide, vertexColors: true, depthWrite: false }));
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(100, 20, 24), new THREE.MeshBasicMaterial({ side: THREE.BackSide, vertexColors: true, depthWrite: false, fog: false }));
     this.sky.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.sky.geometry.attributes.position.count * 3), 3));
     this.hemi = new THREE.HemisphereLight();
     this.sun = new THREE.DirectionalLight();
-    this.sun.position.set(-6, 11, 7);
+    this.sun.position.set(-10, 18, 13.5); this.sun.target.position.set(0, 0, 2.2);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(this.sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 30 });
+    this.sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(this.sun.shadow.camera, { left: -14.5, right: 14.5, top: 12, bottom: -12, near: 1, far: 45 });
     this.sun.shadow.normalBias = 0.04;
-    this.scene.add(this.sky, this.hemi, this.sun);
+    this.scene.add(this.sky, this.hemi, this.sun, this.sun.target);
     this.world = new World(this.scene);
+    this.fx = new Effects(this.scene);
+    this.director = new Director(this, this.cinema()); this.eventWait = 20;
     // The buildings never move, so their shadows are drawn once and reused.
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
 
     this.controls = new OrbitControls(this.camera, this.canvas);
-    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.12, minDistance: 1.8, maxDistance: 22, minPolarAngle: 0.25, maxPolarAngle: 1.42, screenSpacePanning: false, rotateSpeed: 0.7 });
+    Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.12, minDistance: 1.8, maxDistance: 30, minPolarAngle: 0.25, maxPolarAngle: 1.42, screenSpacePanning: false, rotateSpeed: 0.7 });
     this.home();
     this.controls.addEventListener('change', () => { this.moved = true; });
     this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; this.say('The phone ran out of graphics memory. Close and open the town again, with fewer people.', 1e9); });
     this.watchTaps();
+    this.app.addEventListener('pointerdown', () => { this.touched = performance.now(); });
     this.setTime(this.time);
     this.quality = 1; this.slow = 0; this.clock = 0; this.debt = 0;
   }
@@ -155,7 +216,8 @@ export class App {
   home() {
     const tall = innerHeight > innerWidth;
     this.controls.target.set(0, 0.3, -0.6);
-    this.camera.position.set(5.5, 9, 12).multiplyScalar(tall ? 1.3 : 0.85);
+    this.controls.target.y = 1.2;
+    if (tall) this.camera.position.set(9.5, 8, 16.5); else this.camera.position.set(6, 6.2, 11.5);
   }
 
   resize() {
@@ -172,10 +234,11 @@ export class App {
     const t = TIMES[name], top = new THREE.Color(t.top), low = new THREE.Color(t.low), c = new THREE.Color();
     const { position, color } = this.sky.geometry.attributes;
     for (let i = 0; i < position.count; i++) {
-      c.lerpColors(low, top, THREE.MathUtils.smoothstep(position.getY(i) / 70, -0.35, 0.6));
+      c.lerpColors(low, top, THREE.MathUtils.smoothstep(position.getY(i) / 100, 0.02, 0.6));
       color.setXYZ(i, c.r, c.g, c.b);
     }
     color.needsUpdate = true;
+    this.scene.fog.color.set(t.low); this.sky.material.color.set('#ffffff');
     this.hemi.color.set(t.sky); this.hemi.groundColor.set(t.ground); this.hemi.intensity = t.hemi;
     this.sun.color.set(t.sun); this.sun.intensity = t.power;
     this.world.setTime(name);
@@ -190,16 +253,20 @@ export class App {
     const passed = Math.min((now - this.last) / 1000, 0.25);
     if (passed < FRAME - 0.004 || this.lost) return;
     this.last = now;
-    if (!this.shooting) this.advance(Math.min(passed, 0.1));
+    if (!this.shooting) { this.maybeEvent(passed); this.advance(Math.min(passed, 0.1)); }
     this.render();
     this.drawStatus();
     this.tuneQuality(passed);
   }
 
-  advance(dt) {
+  advance(real) {
+    const acting = this.director.on, dt = acting ? real * this.director.rate : real; // events can slow time
     this.clock += dt;
-    this.world.update(this.clock);
+    this.world.update(this.clock, dt, this.people);
+    if (acting) this.director.update(dt);
     for (const p of this.people) p.update(dt, this.people);
+    this.fx.update(dt);
+    if (acting) return;
     if (this.followed) {
       const p = this.followed.group.position, t = this.controls.target, k = 1 - Math.exp(-4 * dt);
       const dx = (p.x - t.x) * k, dy = (0.55 - t.y) * k, dz = (p.z - t.z) * k;
@@ -210,7 +277,7 @@ export class App {
         if (gap > 4.5) this.camera.position.lerp(t, (1 - 4.4 / gap) * k); else this.closeIn = false;
       }
     }
-    this.controls.target.clamp({ x: -HALF.x, y: 0.2, z: -HALF.z }, { x: HALF.x, y: 1.2, z: HALF.z });
+    this.controls.target.clamp({ x: AREA.x0, y: 0.2, z: AREA.z0 }, { x: AREA.x1, y: 1.6, z: AREA.z1 });
     this.controls.update();
   }
 
@@ -240,6 +307,7 @@ export class App {
   }
 
   tap(x, y) {
+    if (this.director.on) return;
     const v = new THREE.Vector3();
     let best = null;
     for (const p of this.people) {
@@ -258,7 +326,7 @@ export class App {
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2((x / this.w) * 2 - 1, 1 - (y / this.h) * 2), this.camera);
     const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.1), v);
-    if (hit && Math.abs(hit.x) < HALF.x && Math.abs(hit.z) < HALF.z) this.followed.order({ x: hit.x, z: hit.z });
+    if (hit && hit.x > AREA.x0 && hit.x < AREA.x1 && hit.z > AREA.z0 && hit.z < AREA.z1) this.followed.order({ x: hit.x, z: hit.z });
     else this.followed = null; // tapped the sky
   }
 
@@ -266,6 +334,7 @@ export class App {
 
   drawPeople() {
     const query = this.search.value.trim().toLowerCase();
+    this.autoButton.textContent = `Events start on their own: ${this.autoEvents ? 'on' : 'off'}`;
     this.peopleNote.textContent = `${this.cast.length} of ${MAX_CAST}. ${this.page ? 'The userscript version has over 200 more.' : 'Each new person is a one-time download of about 5 MB.'}`;
     const names = this.roster.filter((n) => n.toLowerCase().includes(query)).sort((a, b) => this.cast.includes(b) - this.cast.includes(a));
     this.peopleList.replaceChildren(...names.map((n) => {
@@ -290,6 +359,7 @@ export class App {
     for (const p of [...this.people]) {
       if (this.cast.includes(p.name)) continue;
       if (this.followed === p) this.followed = null;
+      if (this.director.on && (this.director.cast.includes(p) || this.director.extras.includes(p))) this.director.finish();
       this.people.splice(this.people.indexOf(p), 1);
       p.dispose();
     }
@@ -394,8 +464,8 @@ export class App {
     this.everyoneButton.disabled = true;
     try {
       for (const p of [...this.people]) {
-        const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 120);
-        const target = p.group.position.clone(); target.y = 0.56 + p.model.position.y;
+        const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 160);
+        const target = p.group.position.clone(); target.y = 0.56 + p.model.position.y + p.body.position.y;
         for (const angle of [0.35, -0.35, 0.9, -0.9, 1.5, -1.5, 2.2, -2.2, Math.PI]) {
           const a = p.group.rotation.y + angle;
           camera.position.set(target.x + Math.sin(a) * 2.5, 1.0, target.z + Math.cos(a) * 2.5);
@@ -451,7 +521,7 @@ export class App {
     cancelAnimationFrame(this.raf);
     removeEventListener('resize', this.onResize);
     this.people.forEach((p) => p.dispose());
-    this.scene.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
+    this.scene.traverse((o) => { o.geometry?.dispose(); [o.material].flat().forEach((m) => { m?.map?.dispose(); m?.emissiveMap?.dispose(); m?.dispose(); }); });
     disposeBubbles();
     this.controls.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss();
     this.host.remove();

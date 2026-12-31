@@ -24,6 +24,8 @@ Tap a choice, or press its number (1 to 5). Escape opens the menu.
 ## Files
 
 - `repair.js`: the repair bench: scene, lights, tiled floor, Moka's joints and insides, choices, finale
+- `moka/works.mjs`: models his insides (music box, wiring, eye housing, forearm drive), bakes their shading and writes `works.js`. Run `node moka/works.mjs` after changing it (about 35 seconds). Their worn materials are `WORKS` in `tools.js`
+- His movement is sprung: `aim` is the pose he wants, `kick()` shakes him, `fidget()` is what he does by himself. `S.look = 'react'` cuts the camera to his face
 - The bench has three light sources: the hanging lamp (`LAMP`, brightness `LP`), your torch in close-ups, and his eyes. The room behind is left black on purpose
 - `tools.js`: the hand tools, fuses, bulbs and gears
 - `moka/`: Moka's supplied sculpt (`source.glb`). `prep.mjs` cuts it into 14 moving parts and writes `data.js`; `moka.jpg` is its texture; `load.js` reads both

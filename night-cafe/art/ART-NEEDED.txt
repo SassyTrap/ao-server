@@ -1,0 +1,191 @@
+MOONBEAN'S AFTER HOURS: ART LIST
+================================
+
+The most useful things to get first:
+  1. Character sheets for the five performers (section A)
+  2. The five character posters (section B)
+  3. The Moonbean's logo (section C)
+
+You don't need everything. Each picture works by itself, and the game
+keeps its current art for anything you skip.
+
+Look at style-reference.png (same folder) while you make these.
+
+
+THE STYLE
+---------
+Name: "Ink and lamplight". A creepy old storybook in a cozy coffee shop.
+
+  DO
+  - Bold, dark ink outlines (dark purple #1c1428, not pure black)
+  - Flat areas of color, with one darker shade for shadow
+  - Big simple shapes that read from across a room
+  - Coffee shapes: beans, cups, steam, saucers, crescent moons
+  - Vintage 1930s to 1950s show poster feeling
+  - Friendly at first look, slightly wrong at second look
+    (stare too long, too many teeth, smile too wide)
+
+  DON'T
+  - No photos, realistic fur or 3D renders
+  - No blood or gore
+  - No tiny details or thin lines, because the game filter blurs them
+  - Don't paint on shadows, glow, paper creases or hatching. The game
+    adds light, hatching and grain by itself
+  - Don't copy Five Nights at Freddy's or any other game's characters
+
+COLORS (please stay close to these 18)
+  Darks    #1c1428 night     #2e2140 aubergine  #2c2b38 charcoal
+  Browns   #3d2620 espresso  #7a4527 brown      #b8702f caramel
+  Lights   #e6a63e amber     #f2dfb8 cream
+  Reds     #a63c2e brick     #cf786a rose       #54305a plum
+  Teals    #1d5f62 teal      #55a89c sea
+  Greens   #3f5c3a moss      #7d9450 leaf
+  Violets  #66509a violet    #a996cc lilac
+  Grey     #7f8594 grey
+
+LETTERING
+  Chunky, rounded, hand-painted sign style. Easy to read. Cream or amber
+  on a dark color. Spell the words exactly as written below.
+
+
+FILES
+-----
+  - PNG, at the size listed or bigger with the same shape
+  - "See-through" means a transparent background
+  - Keep words and faces away from the outer 5% of the picture
+  - Flat and straight on. No frame, wall or room around it
+  - Use the file names below so I know where each one goes
+  - Only send art you made, bought, or have permission to use
+
+
+A. CHARACTER SHEETS (most helpful for building the 3D animatronics)
+-------------------------------------------------------------------
+Size 2048 x 1024 each. Plain cream background. Full body, standing
+straight with arms slightly out. Show FRONT, SIDE and BACK in one row, all
+the same height. They are robots in costume shells, so show the seams at
+the jaw, neck, shoulders, elbows, hips and knees.
+
+  sheet-moka.png     Moka, cat. Singer. Caramel fur, cream muzzle, rose
+                     inner ears. Plays the main stage with Buzzby.
+  sheet-buzzby.png   Buzzby, bee. Keeps the beat. Amber with dark
+                     stripes, antennae, small wings, rose cheeks.
+  sheet-crema.png    Crema, owl. Violet feathers, huge cream eyes that
+                     never blink, amber beak, row of small teeth.
+  sheet-roasty.png   Roasty, rooster. Brick red, rose comb and wattle,
+                     amber beak. Being repaired, so one panel can be open.
+  sheet-beanie.png   Beanie, raccoon. Grey fur, dark eye mask, striped
+                     tail, always wears a knitted beanie hat.
+
+Clothes and props are up to you (apron, bow tie, microphone, tray).
+
+
+B. POSTERS (hang in frames all over the building)
+-------------------------------------------------
+Size 1536 x 2048 each (3 wide by 4 tall). Name at the top, big character in
+the middle, short line at the bottom, sunburst or moon behind.
+
+  poster-moka.png     "Moka"     "Sings all night!"     teal background
+  poster-buzzby.png   "Buzzby"   "Follows the beat!"    plum background
+  poster-crema.png    "Crema"    "She never blinks!"    aubergine background
+  poster-roasty.png   "Roasty"   "Up before you are!"   moss background
+  poster-beanie.png   "Beanie"   "Knows your name!"     brick background
+
+Extra posters, same size, if you want more variety:
+  poster-group.png    All five on stage. "Live every night"
+  poster-coffee.png   A steaming cup with a moon in it. "Stay up with us"
+  poster-party.png    Balloons and cups. "Birthdays at Moonbean's"
+  poster-rules.png    "House rules", cream paper, dark lettering:
+                        1. No running.
+                        2. No outside food.
+                        3. Do not touch Moka.
+                        4. Do not feed Buzzby.
+                        5. If a mark is empty, tell a grown-up.  (in red)
+                        6. Be out by midnight.
+
+
+C. LOGO AND SIGNS
+-----------------
+  logo.png            2048 x 730   Main sign over the front door.
+                      "Moonbean's" big, "Coffee, music & friends that stay
+                      up late" small. Dark night background.
+  logo-clear.png      2048 x 730   Only the word "Moonbean's", see-through,
+                      for the title screen.
+  badge.png           1024 x 1024  Round badge, see-through. Crescent moon
+                      holding a coffee bean. For cups, aprons and boxes.
+  sign-stage.png      2048 x 500   "Moka & Buzzby", looks like lit bulbs or
+                      neon tube, dark background.
+  sign-coffee.png     2048 x 450   "Coffee", rose neon, dark background.
+  sign-blank.png      1024 x 450   Empty painted door sign with an amber
+                      border. I'll add the room names. Please make it cream
+                      or light grey so I can tint it for each area.
+
+
+D. MENU BOARDS (behind the counter)
+-----------------------------------
+Size 2048 x 1024 each. Dark night background, chalk or painted lettering,
+small drawings of cups and pastries around the edges.
+
+  menu-coffee.png     "Coffee"
+                        Midnight espresso      3.00
+                        Moka's mocha           4.50
+                        Flat white             4.00
+                        Oat latte              4.80
+  menu-parties.png    "Parties"
+                        Little moon, 8 kids    120
+                        Full moon, 16 kids     210
+                        Meet the performers    Free
+                        Stay overnight         Ask Moka
+
+
+E. BIG ART (new, to fill plain walls and stages)
+------------------------------------------------
+  backdrop-main.png   2048 x 1024  Painted scene for the main stage. Night
+                      town made of coffee cups, large crescent moon. Keep
+                      the middle simple because performers stand there.
+  backdrop-small.png  2048 x 1024  Same idea for the second stage upstairs.
+  mural-lounge.png    2048 x 1024  Wall painting for the upper lounge. The
+                      five performers having coffee under the moon.
+  rug.png             2048 x 2048  Round rug seen from above, see-through
+                      corners. Beans, moons and rings.
+
+
+F. PATTERNS (must repeat with no visible seam on all four sides)
+----------------------------------------------------------------
+Size 1024 x 1024 each. Keep them quiet, so the furniture stands out.
+
+  tile-wallpaper.png  Plum with rose coffee beans and small moons
+  tile-carpet.png     Moss green with amber beans
+  tile-fabric.png     Seat fabric, cream with a simple pattern (I tint it)
+
+
+G. SMALL PROPS (optional fun)
+-----------------------------
+  kids-1.png to kids-4.png    1024 x 768    Crayon drawings by children of
+                      the performers. One should show a sixth performer
+                      that nobody talks about.
+  arcade-title.png    1536 x 540    "Crema's Catch", arcade cabinet top
+  arcade-side.png     1024 x 2048   Arcade cabinet side, Crema swooping
+  cup-wrap.png        1024 x 512    Paper cup pattern, repeats left to right
+  polaroid-1.png to polaroid-3.png  768 x 900   Drawn staff photos with the
+                      performers. Made-up people only.
+
+
+HOW TO SEND THEM
+----------------
+Attach the pictures in our chat, a few at a time is fine. Or add them to
+the night-cafe/art folder on GitHub.
+
+
+IF YOU USE AN AI IMAGE TOOL
+---------------------------
+Paste this first, then add the description of the picture you want:
+
+  Vintage storybook show poster art, bold dark purple ink outlines, flat
+  color shapes with one simple shadow tone, limited palette of plum, teal,
+  brick red, amber, moss green, violet and cream, cozy coffee shop at
+  night, friendly but slightly unsettling animatronic mascot, large simple
+  shapes, flat front view, no photo, no 3D render, no frame, no gore.
+
+Attach style-reference.png too if the tool accepts pictures. Check the
+spelling of every word. If it gets words wrong, ask for no words and I'll
+add the lettering.

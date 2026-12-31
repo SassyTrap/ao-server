@@ -1,5 +1,5 @@
 // All sound is synthesised.
-import { ray } from './main.js';
+let ray = () => false; export const setRay = f => ray = f; // tells sounds when a wall is in the way
 let ac, out, wet, noise, mus, L; const S = { on: false };
 export const snd = {
   start() {

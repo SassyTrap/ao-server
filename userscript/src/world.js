@@ -129,7 +129,7 @@ export class World {
     this.steam = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.075, 1), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.4, depthWrite: false }), 15);
     this.steam.frustumCulled = false;
     this.scene.add(this.steam);
-    this.city = new City(this, Builder, mergeGeometries);
+    this.city = new City(this, Builder, mergeGeometries, sign);
   }
 
   fountain(b) {

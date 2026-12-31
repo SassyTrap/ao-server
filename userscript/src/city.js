@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import { at, LAP, buildTrack } from './track.js';
 
 // Everything outside the part of town people walk in: streets, traffic, neighbours,
 // skyline, birds and clouds. It is only there to be looked at.
 const ROAD = 2.2, LANE = 0.52;
 const ACROSS = [-8.3, 13], DOWN = [-14.8, 14.8]; // road centre lines: z of the first two, x of the others
-const REACH = 62;
+const REACH = 62, STROLLERS = 30, CROWD = 84;
 
 const smooth = THREE.MathUtils.smoothstep;
 const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), e = new THREE.Euler();
@@ -30,10 +31,18 @@ function windows(lit) {
 }
 
 export class City {
-  constructor(world, Builder, merge) {
+  constructor(world, Builder, merge, sign) {
     this.world = world; this.scene = world.scene;
     this.ground(Builder); this.neighbours(Builder); this.skyline(merge); this.traffic(Builder);
     this.walkers(Builder, merge); this.air(Builder);
+    this.track = buildTrack(world, Builder, sign);
+  }
+
+  // Race day: no traffic, and the passers-by line the track and cheer.
+  setRace(on) {
+    this.race = on; this.track.visible = on;
+    this.cars.forEach((c) => { c.mesh.visible = !on; });
+    for (const mesh of [this.walkBody, this.walkHead, this.walkHair]) mesh.count = on ? CROWD : STROLLERS;
   }
 
   add(mesh) { mesh.frustumCulled = false; this.scene.add(mesh); return mesh; }
@@ -91,7 +100,7 @@ export class City {
       row('back', -end, ACROSS[0] - 4.8, (a) => [x + k * 3.2, a, -k * Math.PI / 2]);
       row('front', ACROSS[1] + 4.8, end, (a) => [x + k * 3.2, a, -k * Math.PI / 2]);
     }
-    this.hides = { back: (c) => c.z < ACROSS[0] - 1, front: (c) => c.z > ACROSS[1] - 0.8, left: (c) => c.x < DOWN[0] + 0.8, right: (c) => c.x > DOWN[1] - 0.8 };
+    this.hides = { back: (c) => c.z < ACROSS[0] - 1.6, front: (c) => c.z > ACROSS[1] + 1.6, left: (c) => c.x < DOWN[0] - 1.6, right: (c) => c.x > DOWN[1] + 1.6 };
     for (const [side, b] of Object.entries(sides)) {
       const mesh = b.mesh(this.world.paint);
       mesh.castShadow = false;
@@ -165,7 +174,7 @@ export class City {
   // Passers-by on the far pavements: three instanced shapes, about as cheap as one tree.
   walkers(Builder, merge) {
     const routes = [[ACROSS[0] + 1.45, true, 40], [ACROSS[0] - 1.45, true, 40], [ACROSS[1] + 1.45, true, 40], [DOWN[0] - 1.45, false, 30], [DOWN[1] + 1.45, false, 30]];
-    const n = 30, random = randomFrom(31), shape = (parts) => { const b = new Builder(); parts(b); const g = merge(b.parts); b.parts.forEach((x) => x.dispose()); return g; };
+    const n = CROWD, random = randomFrom(31), shape = (parts) => { const b = new Builder(); parts(b); const g = merge(b.parts); b.parts.forEach((x) => x.dispose()); return g; };
     const make = (g) => this.add(new THREE.InstancedMesh(g, this.world.paint, n));
     this.walkBody = make(shape((b) => { b.cyl('#ffffff', 0.13, 0.3, 0, 0.2, 0, 9, 0.075); for (const k of [-1, 1]) b.cyl('#ffffff', 0.028, 0.2, k * 0.115, 0.27, 0, 6); }));
     this.walkHead = make(shape((b) => { b.ball('#ffdcc4', 0.17, 0, 0.63, 0.01, 2); for (const k of [-1, 1]) { b.cyl('#4a4452', 0.035, 0.2, k * 0.055, 0, 0, 7); b.box('#3a3240', 0.026, 0.05, 0.01, k * 0.06, 0.6, 0.165); } }));
@@ -183,8 +192,17 @@ export class City {
   }
 
   moveWalkers(dt, time) {
+    if (this.race) {
+      for (let i = 0; i < CROWD; i++) {
+        // Thickest around the finish line
+        const s = i < 34 ? ((i >> 1) - 8) * 0.52 : 9 + ((i - 34) / 50) * (LAP - 18), side = i % 2 && i < 34 ? -1 : 1, q = at(s, side * (1.5 + (i % 3) * 0.12)), jump = Math.abs(Math.sin(time * (5 + (i % 4)) + i)) * 0.13;
+        for (const mesh of [this.walkBody, this.walkHead, this.walkHair]) place(mesh, i, q.x, jump, q.z, q.h + (side * Math.PI) / 2, this.walk[i].size, this.walk[i].size, this.walk[i].size, 0, Math.sin(time * 4 + i) * 0.07);
+      }
+      for (const mesh of [this.walkBody, this.walkHead, this.walkHair]) mesh.instanceMatrix.needsUpdate = true;
+      return;
+    }
     const phase = time % 22;
-    this.walk.forEach((w, i) => {
+    this.walk.slice(0, STROLLERS).forEach((w, i) => {
       // They wait at the kerb while traffic crosses their path.
       const go = w.across ? phase < 7 : phase > 11 && phase < 18, along = w.at * w.way;
       const wait = !go && (w.across ? DOWN : ACROSS).some((r) => { const gap = r * w.way - 1.4 - along; return gap > 0 && gap < 0.35; });
@@ -257,5 +275,5 @@ export class City {
   scatter(b) { b.up = 1; do { b.tx = (Math.random() * 2 - 1) * 2.4; b.tz = 1.4 + Math.random() * 1.3; } while (this.world.blocked[this.world.cell(b.tx, b.tz)]); }
 
   setTime(glow) { this.towers.emissiveIntensity = glow * 0.95; }
-  update(dt, time, people) { this.moveCars(dt, time); this.moveWalkers(dt, time); this.moveAir(dt, time, people); }
+  update(dt, time, people) { if (!this.race) this.moveCars(dt, time); this.moveWalkers(dt, time); this.moveAir(dt, time, people); }
 }

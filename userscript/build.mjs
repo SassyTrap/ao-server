@@ -12,7 +12,7 @@ await build({
 // @name         Tiny Town
 // @namespace    tiny-town
 // @version      ${version}
-// @description  A small 3D town where characters wander about, with a photo tool for sending pictures of them.
+// @description  Bet on automatic street races between up to four characters, each with their own abilities, or visit the 3D town they live in.
 // @match        https://*/*
 // @noframes
 // @run-at       document-idle

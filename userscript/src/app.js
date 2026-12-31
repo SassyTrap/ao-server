@@ -3,14 +3,15 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { World, TIMES, AREA } from './world.js';
 import { Effects } from './fx.js';
 import { Director } from './events.js';
+import { RaceDay } from './race.js';
 import { Person, disposeBubbles } from './people.js';
 import { Acro } from './acro.js';
 import { el, sheet, CSS } from './ui.js';
 import DOWNLOADABLE from './roster.json';
 
 const BUILT_IN = { Acro };
-const DEFAULT_CAST = ['Acro', 'Shiroko', 'Hoshino', 'Serika', 'Yuuka'];
-const MAX_CAST = 6;
+const DEFAULT_CAST = ['Acro', 'Shiroko', 'Hoshino', 'Serika'];
+const MAX_CAST = 4; // one per lane
 const PHOTO_SIZE = 1280; // long side, in pixels
 const FRAME = 1 / 30; // 30 fps keeps phones cool
 
@@ -40,6 +41,8 @@ export class App {
     this.autoEvents = remember.get('events', true) !== false;
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.touched = performance.now();
+    this.mode = 'race';
+    this.raceDay = new RaceDay(this, remember);
     this.buildUi();
     try { this.buildScene(); } catch (e) { this.host.remove(); throw e; }
     document.documentElement.append(this.host);
@@ -48,6 +51,7 @@ export class App {
     // Keep the page underneath from reacting to typing and taps in here.
     for (const t of ['keydown', 'keyup', 'keypress', 'click', 'touchstart', 'touchmove', 'touchend', 'wheel']) this.host.addEventListener(t, (e) => e.stopPropagation(), { passive: true });
     this.resize();
+    this.raceDay.enter();
     this.onResize = () => this.resize();
     addEventListener('resize', this.onResize);
     this.syncCast();
@@ -80,7 +84,7 @@ export class App {
     this.peopleList = el('div', { class: 'list' });
     this.peopleNote = el('p');
     this.peoplePanel = el('div', { class: 'panel', hidden: true },
-      el('div', { class: 'row' }, el('h2', { class: 'grow' }, 'Who lives here'), el('button', { onclick: () => this.show(null) }, 'Close')),
+      el('div', { class: 'row' }, el('h2', { class: 'grow' }, 'Pick up to four'), el('button', { onclick: () => this.show(null) }, 'Close')),
       this.peopleNote, this.search, this.peopleList,
       this.autoButton = el('button', { onclick: () => { this.autoEvents = !this.autoEvents; remember.set('events', this.autoEvents); this.drawPeople(); } }));
 
@@ -100,8 +104,8 @@ export class App {
       el('div', { class: 'band' }, this.cineLine, el('div', { class: 'row' },
         this.cineSnap = el('button', { class: 'main', onclick: () => this.snapEvent() }, 'Photo'), el('button', { onclick: () => { this.director.stop(); this.eventWait = 90; } }, 'Skip'))));
     this.app = el('div', { class: 'app' }, this.canvas, this.crop, this.cine,
-      this.topBar = el('div', { class: 'top' }, this.status, this.closeButton = el('button', { onclick: () => this.close() }, 'Close')),
-      this.bar, this.photoBar, this.peoplePanel, this.albumPanel);
+      this.topBar = el('div', { class: 'top' }, this.status, this.raceButton = el('button', { class: 'main', onclick: () => this.setMode('race') }, 'Race'), this.closeButton = el('button', { onclick: () => this.close() }, 'Close')),
+      ...this.raceDay.screens, this.bar, this.photoBar, this.peoplePanel, this.albumPanel);
     if (this.page) { this.closeButton.remove(); this.shareButton.remove(); this.saveButton.className = 'main grow'; }
     this.root.append(this.app);
   }
@@ -109,7 +113,7 @@ export class App {
   show(panel) {
     this.peoplePanel.hidden = panel !== 'people';
     this.albumPanel.hidden = panel !== 'album';
-    this.bar.hidden = panel !== null;
+    this.panel = panel; this.layout();
     if (panel === 'people') this.drawPeople();
     if (panel === 'album') this.drawAlbum();
   }
@@ -120,11 +124,11 @@ export class App {
   cinema() {
     return {
       open: (title, names) => {
-        this.cine.hidden = false; this.bar.hidden = this.topBar.hidden = true;
+        this.cine.hidden = false; this.layout();
         this.cineTitle.replaceChildren(el('b', {}, title), names); this.cineTitle.classList.remove('go'); void this.cineTitle.offsetWidth; this.cineTitle.classList.add('go');
         this.cineLine.replaceChildren(); this.cineBig.textContent = '';
       },
-      close: () => { this.cine.hidden = true; this.bar.hidden = this.topBar.hidden = false; this.eventWait = Math.max(this.eventWait, 35 + Math.random() * 20); },
+      close: () => { this.cine.hidden = true; this.layout(); this.eventWait = Math.max(this.eventWait, 35 + Math.random() * 20); },
       caption: (name, text) => this.cineLine.replaceChildren(...(name ? [el('b', {}, name), ' '] : []), text),
       big: (text) => { if (this.cineBig.textContent === text) return; this.cineBig.textContent = text; this.cineBig.classList.remove('go'); void this.cineBig.offsetWidth; this.cineBig.classList.add('go'); },
       fade: (k) => { this.cineFade.style.opacity = k; },
@@ -139,7 +143,7 @@ export class App {
 
   // Events start by themselves when nobody has touched the screen for a bit.
   maybeEvent(dt) {
-    if (!this.autoEvents || this.director.on || this.loading.size || !this.bar || this.bar.hidden) return;
+    if (this.mode === 'race' || !this.autoEvents || this.director.on || this.loading.size || !this.bar || this.bar.hidden) return;
     this.eventWait -= dt;
     if (this.eventWait <= 0 && performance.now() - this.touched > 8000) this.startEvent();
   }
@@ -159,11 +163,38 @@ export class App {
     this.people.forEach((p) => p.setTint(face));
   }
 
+  setMode(mode) {
+    if (this.mode === mode || this.director.on) return;
+    if (this.mode === 'race') this.raceDay.leave();
+    this.mode = mode; this.followed = null;
+    if (mode === 'race') this.raceDay.enter(); else { this.home(); this.eventWait = 20; }
+    this.layout();
+  }
+
+  // Decides which bars and sheets are on screen
+  layout() {
+    const race = this.mode === 'race', { stage, shown } = this.raceDay, open = !!this.panel, watching = this.director.on;
+    if (stage !== 'end') this.raceDay.shown = false;
+    this.bar.hidden = race || open || watching || this.shooting;
+    this.topBar.hidden = watching || (race && stage !== 'lobby');
+    this.raceButton.hidden = race || this.shooting;
+    this.raceDay.lobby.hidden = !race || stage !== 'lobby' || open;
+    this.raceDay.hud.hidden = !race || stage === 'lobby' || stage === 'off' || (stage === 'end' && shown);
+    this.raceDay.results.hidden = !race || stage !== 'end' || !shown;
+  }
+
+  shuffleCast() {
+    const others = this.roster.filter((n) => !this.cast.includes(n)), next = [];
+    while (next.length < MAX_CAST && others.length) next.push(...others.splice(Math.floor(Math.random() * others.length), 1));
+    this.failed.clear(); this.cast = next; remember.set('cast', next); this.syncCast(); this.raceDay.castChanged();
+  }
+
   say(text, ms = 3500) { this.notice = text; this.noticeUntil = performance.now() + ms; this.drawStatus(); }
 
   drawStatus() {
     let name = '', text;
     if (this.notice && performance.now() < this.noticeUntil) text = this.notice;
+    else if (this.mode === 'race' && this.people.length && !this.loading.size) text = 'Tap a racer to bet on them.';
     else if (this.shooting) text = 'Drag a box around what you want.';
     else if (this.followed) { name = this.followed.name; text = ` is ${this.followed.status}`; }
     else if (this.loading.size) {
@@ -260,10 +291,10 @@ export class App {
   }
 
   advance(real) {
-    const acting = this.director.on, dt = acting ? real * this.director.rate : real; // events can slow time
+    const acting = this.director.on || this.mode === 'race', dt = this.mode === 'race' ? this.raceDay.update(real) : acting ? real * this.director.rate : real; // events can slow time
     this.clock += dt;
     this.world.update(this.clock, dt, this.people);
-    if (acting) this.director.update(dt);
+    if (this.director.on) this.director.update(dt);
     for (const p of this.people) p.update(dt, this.people);
     this.fx.update(dt);
     if (acting) return;
@@ -307,7 +338,7 @@ export class App {
   }
 
   tap(x, y) {
-    if (this.director.on) return;
+    if (this.director.on || this.mode === 'race') return;
     const v = new THREE.Vector3();
     let best = null;
     for (const p of this.people) {
@@ -361,7 +392,7 @@ export class App {
       if (this.followed === p) this.followed = null;
       if (this.director.on && (this.director.cast.includes(p) || this.director.extras.includes(p))) this.director.finish();
       this.people.splice(this.people.indexOf(p), 1);
-      p.dispose();
+      p.dispose(); this.raceDay.castChanged();
     }
     if (this.syncing) return;
     this.syncing = true;
@@ -376,7 +407,7 @@ export class App {
           person.setTint(TIMES[this.time].face);
           this.scene.add(person.group);
           person.update(0.001, this.people);
-          this.people.push(person);
+          this.people.push(person); this.people.sort((a, b) => this.cast.indexOf(a.name) - this.cast.indexOf(b.name)); this.raceDay.castChanged();
         }
       } catch (e) {
         console.error('[Tiny Town]', name, e);
@@ -388,6 +419,7 @@ export class App {
       this.loading.delete(name);
     }
     this.syncing = false;
+    if (!this.closed) this.raceDay.castChanged();
   }
 
   // --- Photos -------------------------------------------------------------------
@@ -396,13 +428,13 @@ export class App {
     this.shooting = true;
     this.notice = null;
     this.crop.hidden = this.photoBar.hidden = false;
-    this.bar.hidden = this.closeButton.hidden = true;
+    this.closeButton.hidden = true; this.layout();
     this.everyoneButton.disabled = !this.people.length;
   }
   endPhoto() {
     this.shooting = false;
     this.crop.hidden = this.photoBar.hidden = true;
-    this.bar.hidden = this.closeButton.hidden = false;
+    this.closeButton.hidden = false; this.layout();
   }
 
   dragToCrop() {

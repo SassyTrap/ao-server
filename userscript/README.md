@@ -1,8 +1,9 @@
 # Tiny Town
 
-A userscript that adds a small 3D town to your phone's browser. A few characters
-wander around it and do things: get ramen, sit in the café, chat, pet the cat.
-You watch, follow whoever you like, and take photos to send elsewhere.
+A userscript for your phone's browser: automatic street races between up to four
+characters, with play money to bet on them. Every racer has two abilities and a
+passive of their own. Between races you can visit the small 3D town they live in
+and take photos to send elsewhere.
 
 ## Install
 
@@ -14,7 +15,20 @@ You watch, follow whoever you like, and take photos to send elsewhere.
 To show the button on one site only, change the `@match` line at the top of the
 script, for example `// @match https://example.com/*`.
 
-## Use
+## Race
+
+- Tap a racer to read their abilities and bet on them, choose how much, and start.
+  Coins are pretend and stay on your phone. If you run out you get 100 more.
+- The odds come from 300 quick practice races with the same rules, so they count
+  the line-up and how each racer feels today (from Tired to On fire).
+- Abilities either recharge or work once per race. Racers use them on their own,
+  and can dodge or block what is aimed at them.
+- During the race, tap a name at the top to follow that racer. **Photo** takes a
+  picture, **Speed** doubles the pace, and **Skip** goes straight to the result.
+- **Racers** picks who runs, **Shuffle** picks four at random, and **Visit town**
+  goes to the town. Tap **Race** there to come back.
+
+## Town
 
 - Drag to look around, pinch to zoom, drag two fingers to move.
 - Tap someone to follow them. While following, tap a place or a piece of
@@ -41,11 +55,15 @@ Any script on the page can listen for these events, including the site's own.
 
 ## Change it
 
-Edit `src/`, then run `npm install` and `npm run build`. The town layout is in
+Edit `src/`, then run `npm install` and `npm run build`. Abilities are in
+`src/kits.js`, the race rules in `src/race-engine.js`, what a race looks like in
+`src/race.js` and the circuit in `src/track.js`. The town layout is in
 `src/world.js`, the city around it in `src/city.js`, events in `src/events.js`,
 behaviour in `src/people.js`, Acro in `src/acro.js`, and the
 camera, photos and buttons in `src/app.js`.
 
+- **Abilities:** each racer's `pace` keeps the races fair. If you make an ability
+  stronger, lower the pace a little (0.01 is about four points of win chance).
 - **Objects:** list the KayKit models you want in `assets/objects.json`, then run
   `node make-objects.mjs <folder with the KayKit packs>`.
 - **Standalone page:** `page/` works on any web host. Its character files aren't

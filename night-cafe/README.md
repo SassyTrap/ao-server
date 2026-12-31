@@ -22,7 +22,9 @@ Run it from any static server: `cd night-cafe && python3 -m http.server`, then o
 
 - `cafe.js`: rooms, walls, props, lights, notes and collision, as data. `ROOMS` is the floor plan
 - `bake.mjs`: ray-traces the lighting into `light.png` (soft shadows, three bounces, four light circuits)
-- `tex.js`: surfaces, posters and signs, painted at load
+- `tex.js`: surfaces painted at load, and the sheet that holds all printed art
+- `cast.js`: the five performers in 3D, built from their character sheets. They appear only in "Meet the performers" on the title screen; their spare heads sit on Beanie's shelf
+- `art/`: posters, signs, menus, backdrops and patterns, scaled to game size. Replace a file to change it in the game. `ART-NEEDED.txt` lists what is still open
 - `paint.js`: the ink and paint filter
 - `main.js`: movement, flashlight, doors, lift, events, arcade game
 - `audio.js`: synthesised sound; `audio/` holds the phone message

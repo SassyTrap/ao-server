@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Burrow Brawl</title>
+<meta name="claude:search" content="Burrow Brawl, a side-view 3D fighting game prototype in the browser. Move Bruzzle, a plum-coloured monster with huge stone fists, left and right, jump and crouch in a mushroom glade at sunset, with health bars, a round timer and touch, keyboard or gamepad controls. A versus fighter or 2.5D fighting game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chango&family=Barlow+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="Fighting arena"></canvas>
+
+<header id="hud">
+  <section class="side">
+    <div class="bar"><i id="hp1"></i></div>
+    <div class="tag"><b>Bruzzle</b><span class="pips"><i></i><i></i></span></div>
+  </section>
+  <div id="timer" role="timer">99</div>
+  <section class="side right">
+    <div class="bar"><i id="hp2"></i></div>
+    <div class="tag"><b>Grumbit</b><span class="pips"><i></i><i></i></span></div>
+  </section>
+</header>
+
+<div id="call" aria-live="polite">Loading</div>
+
+<footer id="foot">
+  <div class="meter"><i id="sp1"></i></div>
+  <p id="keys"><kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> jump <kbd>S</kbd> crouch <kbd>P</kbd> pause <kbd>R</kbd> restart</p>
+  <div class="meter right"><i id="sp2"></i></div>
+</footer>
+
+<div id="pad">
+  <div><button data-act="left" aria-label="Walk left">◀</button><button data-act="right" aria-label="Walk right">▶</button></div>
+  <div><button data-act="down" aria-label="Crouch">▼</button><button data-act="up" aria-label="Jump">▲</button></div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
